@@ -9,6 +9,7 @@ import { exportExperiment, readExperimentFile } from './files';
 import { Icon, IconButton } from './parts';
 import { APP_NAME } from './Splash';
 import { getLang, setLang, t as tr, type Lang } from '../i18n';
+import { cloudState, share, signIn, signOut, syncNow, unshare, useCloud } from '../cloud/cloud';
 
 /** 'all', or a folder id. */
 type Place = string;
@@ -102,28 +103,96 @@ function TutorialCard() {
   );
 }
 
+/** The public link of an experiment: made when opened, copied, or taken down. */
+export function SharePop({ id, onClose }: { id: string; onClose: () => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    share(id).then((u) => {
+      if (!live) return;
+      if (u) setUrl(u);
+      else setFailed(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  return (
+    <div className="cpop sharepop" onClick={(ev) => ev.stopPropagation()}>
+      <span>{failed ? tr('Could not make a link') : url ? tr('Anyone with this link can watch it') : tr('Making a link')}</span>
+      {url && <input className="linkbox" readOnly value={url} onFocus={(ev) => ev.target.select()} />}
+      <div className="row2">
+        {url && (
+          <button
+            className="tbtn"
+            onClick={async () => {
+              unshare(id).then((ok) => store.say(ok ? tr('Link taken down') : tr('Could not take the link down'), ok));
+              onClose();
+            }}
+          >
+            {tr('Stop sharing')}
+          </button>
+        )}
+        {url && (
+          <button
+            className="tbtn primary"
+            onClick={() => {
+              navigator.clipboard?.writeText(url).then(
+                () => store.say(tr('Link copied'), true),
+                () => store.say(tr('Select the link and copy it')),
+              );
+              onClose();
+            }}
+          >
+            {tr('Copy link')}
+          </button>
+        )}
+        {!url && (
+          <button className="tbtn" onClick={onClose}>
+            {tr('Close')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Ask for a share link: only signed in, since the link lives in the cloud. */
+export function canShare(): boolean {
+  if (!cloudState().on) return false;
+  if (!cloudState().user) {
+    store.say(tr('Sign in with Google to share a link'));
+    return false;
+  }
+  return true;
+}
+
 function Card({ e, folders }: { e: Entry; folders: { id: string; name: string }[] }) {
   const [renaming, setRenaming] = useState(false);
   const [moving, setMoving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const cloud = useCloud();
   const ref = useRef<HTMLDivElement>(null);
   const pic = library.thumb(e.id);
   // a click elsewhere closes the folder list and the delete question
   useEffect(() => {
-    if (!moving && !deleting) return;
+    if (!moving && !deleting && !sharing) return;
     const away = (ev: PointerEvent) => {
       if (!ref.current?.contains(ev.target as Node)) {
         setMoving(false);
         setDeleting(false);
+        setSharing(false);
       }
     };
     window.addEventListener('pointerdown', away);
     return () => window.removeEventListener('pointerdown', away);
-  }, [moving, deleting]);
+  }, [moving, deleting, sharing]);
   return (
     <div
       ref={ref}
-      className={'card' + (moving || deleting ? ' held' : '')}
+      className={'card' + (moving || deleting || sharing ? ' held' : '')}
       draggable={!renaming}
       onDragStart={(ev) => {
         ev.dataTransfer.setData('text/x-experiment', e.id);
@@ -150,6 +219,12 @@ function Card({ e, folders }: { e: Entry; folders: { id: string; name: string }[
           {scenes(e.scenes)}
           <span className="sep" />
           {when(e.updated)}
+          {e.share && (
+            <>
+              <span className="sep" />
+              <Icon name="link" />
+            </>
+          )}
         </span>
       </div>
       <div className="cacts" onClick={(ev) => ev.stopPropagation()}>
@@ -164,8 +239,10 @@ function Card({ e, folders }: { e: Entry; folders: { id: string; name: string }[
             if (exp) exportExperiment(exp);
           }}
         />
+        {cloud.on && <IconButton icon="link" tip={tr('Share link')} onClick={() => canShare() && setSharing(true)} />}
         <IconButton icon="trash" tip={tr('Delete')} onClick={() => setDeleting(true)} />
       </div>
+      {sharing && <SharePop id={e.id} onClose={() => setSharing(false)} />}
       {moving && (
         <div className="cpop" onClick={(ev) => ev.stopPropagation()}>
           {[{ id: '', name: tr('No folder') }, ...folders].map((f) => (
@@ -222,6 +299,52 @@ function FolderItem(props: { id: Place; name: string; count: number; on: boolean
       <span className="fname">{props.name}</span>
       <span className="dim">{props.count}</span>
     </button>
+  );
+}
+
+function Account() {
+  const c = useCloud();
+  const [waiting, setWaiting] = useState(false);
+  if (!c.on) return null;
+  if (!c.user)
+    return (
+      <div className="account">
+        <button
+          className="mbtn"
+          disabled={waiting || c.checking}
+          onClick={async () => {
+            setWaiting(true);
+            const ok = await signIn();
+            setWaiting(false);
+            if (!ok) store.say(tr('Sign in did not finish'));
+          }}
+        >
+          <Icon name="user" />
+          {tr('Sign in with Google')}
+        </button>
+        <span className="dim note">{tr('Save to the cloud and share links')}</span>
+      </div>
+    );
+  return (
+    <div className="account">
+      <div className="who">
+        <Icon name="user" />
+        <span className="fname">{c.user.name}</span>
+      </div>
+      <div className="sync">
+        <Icon name="cloud" off={c.busy} />
+        {c.failed ? (
+          <button className="linkish warn" onClick={syncNow}>
+            {tr('Not saved to the cloud. Try again')}
+          </button>
+        ) : (
+          <span className="dim">{c.busy ? tr('Saving to the cloud') : tr('Saved to the cloud')}</span>
+        )}
+      </div>
+      <button className="tbtn" onClick={() => signOut()}>
+        {tr('Sign out')}
+      </button>
+    </div>
   );
 }
 
@@ -316,6 +439,7 @@ export function Menu() {
           </button>
         </div>
         <div className="spacer" />
+        <Account />
         <div className="langs">
           {(
             [

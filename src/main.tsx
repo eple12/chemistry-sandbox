@@ -6,12 +6,14 @@ import { applyUiScale } from './ui/scale';
 import { App } from './App';
 import { store } from './model/store';
 import { saveThumb } from './model/thumb';
+import { resumeCloud } from './cloud/cloud';
 
 const root = document.documentElement;
 for (const [k, v] of Object.entries(UI)) root.style.setProperty(`--c-${k}`, css(v));
 applyUiScale();
 
 createRoot(document.getElementById('root')!).render(<App />);
+resumeCloud();
 
 // Handle for checks in the browser console during development.
 if (import.meta.env.DEV) import('./model/store').then((m) => Object.assign(window, { __store: m.store }));

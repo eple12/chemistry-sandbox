@@ -1222,3 +1222,90 @@ html:lang(ko) body {
   margin-top: var(--p);
   font-size: calc(var(--p) * 8);
 }
+
+/* ---- account and share links ---- */
+.account {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--p) * 4);
+  padding: calc(var(--p) * 6) 0;
+  border-top: var(--p) solid var(--c-lineSoft);
+}
+.account .note {
+  font-size: calc(var(--p) * 8);
+  line-height: calc(var(--p) * 10);
+}
+.account .who,
+.account .sync {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--p) * 4);
+  min-width: 0;
+}
+.account .fname {
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+.account .tbtn {
+  align-self: flex-start;
+}
+.linkish {
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.linkish.warn {
+  color: var(--c-warn);
+}
+.cpop.sharepop {
+  gap: calc(var(--p) * 4);
+  padding: calc(var(--p) * 5);
+  min-width: calc(var(--p) * 150);
+  color: var(--c-textDim);
+}
+.top .cpop.sharepop {
+  top: calc(var(--p) * 18);
+  right: auto;
+}
+.sharepop .row2 {
+  display: flex;
+  justify-content: flex-end;
+  gap: calc(var(--p) * 4);
+}
+.linkbox {
+  width: 100%;
+  height: calc(var(--p) * 14);
+  padding: 0 calc(var(--p) * 3);
+  background: var(--c-bg);
+  border: var(--p) solid var(--c-line);
+  color: var(--c-text);
+  font-size: calc(var(--p) * 8);
+  user-select: text;
+}
+.viewing {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--p) * 5);
+  color: var(--c-textDim);
+  white-space: nowrap;
+}
+.mbtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.top .title.static {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.top .title.static:hover {
+  border-color: transparent;
+}
+.group.anchor {
+  position: relative;
+}

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { deleteSelection, duplicateSelection, rotateSelection } from '../model/actions';
-import { store, useStore, ZOOM_MAX, ZOOM_MIN } from '../model/store';
+import { flushSave, store, useStore, ZOOM_MAX, ZOOM_MIN } from '../model/store';
 import { exportExperiment, readExperimentFile } from './files';
 import { library } from '../model/library';
-import { IconButton } from './parts';
+import { Icon, IconButton } from './parts';
+import { canShare, SharePop } from './Menu';
+import { useCloud } from '../cloud/cloud';
 import { leaveToMenu } from '../model/thumb';
 
 const exportJSON = () => exportExperiment(store.get().exp);
@@ -15,6 +17,10 @@ export function TopBar() {
   const canRedo = useStore((s) => s.future.length > 0);
   const hasSel = useStore((s) => s.selection.length > 0);
   const zoom = useStore((s) => s.zoom);
+  const viewer = useStore((s) => s.viewer);
+  const current = useStore((s) => s.current);
+  const cloud = useCloud();
+  const [sharing, setSharing] = useState(false);
   const [draft, setDraft] = useState(title);
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => setDraft(title), [title]);
@@ -24,6 +30,43 @@ export function TopBar() {
     setDraft(v);
     store.setTitle(v);
   };
+
+  if (viewer)
+    return (
+      <header className="top">
+        <IconButton icon="home" tip={t('Main menu')} onClick={() => leaveToMenu()} />
+        <span className="title static">{title}</span>
+        <span className="viewing">
+          <Icon name="eye" />
+          {viewer.by ? t('Shared by {name}, view only', { name: viewer.by }) : t('View only')}
+        </span>
+        <button
+          className="tbtn primary"
+          onClick={() => {
+            const exp = store.get().exp;
+            try {
+              const id = library.create(exp);
+              history.replaceState(null, '', location.pathname + location.search);
+              store.open(exp, id);
+              store.say(t('Saved to My experiments'), true);
+            } catch {
+              store.say(t('Could not save: storage full'));
+            }
+          }}
+        >
+          {t('Save a copy')}
+        </button>
+        <div className="group">
+          <IconButton icon="save" tip={t('Export JSON')} onClick={exportJSON} />
+        </div>
+        <div className="spacer" />
+        <div className="group">
+          <IconButton icon="minus" tip={t('Zoom out  -')} disabled={zoom <= ZOOM_MIN} onClick={() => store.zoomTo(zoom - 1)} />
+          <span className="readout">x{zoom}</span>
+          <IconButton icon="plus" tip={t('Zoom in  +')} disabled={zoom >= ZOOM_MAX} onClick={() => store.zoomTo(zoom + 1)} />
+        </div>
+      </header>
+    );
 
   return (
     <header className="top">
@@ -60,6 +103,21 @@ export function TopBar() {
           }}
         />
       </div>
+      {cloud.on && (
+        <div className="group anchor">
+          <IconButton
+            icon="link"
+            tip={current ? t('Share link') : t('Change it first to save it, then share')}
+            disabled={!current}
+            onClick={() => {
+              if (!current || !canShare()) return;
+              flushSave();
+              setSharing(!sharing);
+            }}
+          />
+          {sharing && current && <SharePop id={current} onClose={() => setSharing(false)} />}
+        </div>
+      )}
       <div className="group">
         <IconButton icon="flask" tip={t('Reactions')} onClick={() => store.set({ editor: true })} />
       </div>

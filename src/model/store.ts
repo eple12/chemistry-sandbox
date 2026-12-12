@@ -91,6 +91,8 @@ export interface State {
   screen: 'menu' | 'editor';
   /** The library entry being edited; null for a built-in example not yet changed. */
   current: string | null;
+  /** Opened from a share link: watch only, until saved as a copy. `by` is who shared it. */
+  viewer: { by: string } | null;
 }
 
 export const ZOOM_MIN = 1;
@@ -138,6 +140,10 @@ class Store {
   // ---- history ----
 
   commit(exp: Experiment, extra: Partial<State> = {}) {
+    if (this.state.viewer) {
+      this.say(t('View only: save a copy to change it'));
+      return;
+    }
     const past = [...this.state.past, { exp: this.state.exp, selection: this.state.selection }].slice(-HISTORY);
     this.set({ exp, past, future: [], ...extra });
   }
@@ -301,12 +307,13 @@ class Store {
   }
 
   /** Open an experiment on the bench, with a fresh history. */
-  open(exp: Experiment, current: string | null) {
+  open(exp: Experiment, current: string | null, viewer: { by: string } | null = null) {
     flushSave();
     saved = exp;
     this.set({
       exp,
       current,
+      viewer,
       screen: 'editor',
       past: [],
       future: [],
@@ -331,7 +338,8 @@ class Store {
   /** Save and go back to the main menu. */
   toMenu() {
     flushSave();
-    this.set({ screen: 'menu', playing: false, editor: false, subsEditor: false, popover: null, spawn: null, drag: null, linkFrom: null });
+    if (this.state.viewer && location.hash) history.replaceState(null, '', location.pathname + location.search);
+    this.set({ viewer: null, screen: 'menu', playing: false, editor: false, subsEditor: false, popover: null, spawn: null, drag: null, linkFrom: null });
   }
 
   /** Flash a message in the status bar. */
@@ -384,6 +392,7 @@ export const store = new Store({
   notice: null,
   noticeOk: false,
   screen: 'menu',
+  viewer: null,
   current: null,
 });
 
@@ -406,8 +415,8 @@ let saved = store.state.exp;
 
 function writeSave() {
   saveTimer = 0;
-  const { exp, current, screen } = store.state;
-  if (exp === saved || screen !== 'editor') return;
+  const { exp, current, screen, viewer } = store.state;
+  if (exp === saved || screen !== 'editor' || viewer) return;
   try {
     if (current) library.save(current, exp);
     else {

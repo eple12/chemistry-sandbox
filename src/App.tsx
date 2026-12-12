@@ -13,6 +13,28 @@ import { SceneBar } from './ui/SceneBar';
 import { TopBar } from './ui/TopBar';
 import { Menu } from './ui/Menu';
 import { Splash } from './ui/Splash';
+import { linkedShare, openShare } from './cloud/cloud';
+import { firebaseConfig } from './cloud/config';
+
+/** A share link in the address opens that experiment to watch. */
+function useShareLink() {
+  useEffect(() => {
+    const go = async () => {
+      const id = linkedShare();
+      if (!id) return;
+      if (!firebaseConfig) return store.say(t('Share links do not work on this copy of the app'));
+      const got = await openShare(id);
+      if (got) store.open(got.exp, null, { by: got.by });
+      else {
+        history.replaceState(null, '', location.pathname + location.search);
+        store.say(t('This link does not work any more'));
+      }
+    };
+    void go();
+    window.addEventListener('hashchange', go);
+    return () => window.removeEventListener('hashchange', go);
+  }, []);
+}
 
 function StatusBar() {
   const cursor = useStore((s) => s.cursor);
@@ -122,6 +144,7 @@ export function App() {
   const lang = useSyncExternalStore(subscribeLang, getLang);
   const [splash, setSplash] = useState(true);
   const done = useCallback(() => setSplash(false), []);
+  useShareLink();
   return (
     <>
       {screen === 'menu' ? <Menu key={lang} /> : <Editor key={lang} />}
