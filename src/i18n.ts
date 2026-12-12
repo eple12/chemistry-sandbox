@@ -321,6 +321,8 @@ const KO: Record<string, string> = {
   Close: '닫기',
   'Tap the bench to place it': '놓을 곳을 실험대에서 누르세요',
   More: '더 보기',
+  'Full screen': '전체 화면',
+  'Leave full screen': '전체 화면 끝내기',
   'Turn off': '끄기',
   'Turn on': '켜기',
   'No reactions': '반응 없음',

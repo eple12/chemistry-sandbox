@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Dock, PlaceHint, SelBar } from './ui/Compact';
 import { useLayout } from './ui/layout';
 import { FullText } from './ui/FullText';
+import { FullscreenButton } from './ui/parts';
 import { getLang, subscribeLang, t } from './i18n';
 import { Board, keys } from './board/Board';
 import { CM_PER_TILE } from './board/iso';
@@ -56,6 +57,7 @@ function StatusBar() {
       <div className="spacer" />
       {failed > 0 && <span className="cell warn">{t(failed > 1 ? '{n} steps skipped' : '{n} step skipped', { n: failed })}</span>}
       <span className="cell">{sel ? t('{n} of {m} selected', { n: sel, m: count }) : t(count === 1 ? '{n} object' : '{n} objects', { n: count })}</span>
+      <FullscreenButton />
     </footer>
   );
 }

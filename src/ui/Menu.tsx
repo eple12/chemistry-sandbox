@@ -6,7 +6,7 @@ import { benchPicture, placedIn } from '../model/thumb';
 import { tutorialExperiment } from '../model/tutorial';
 import { newExperiment, timeline } from '../sim/timeline';
 import { exportExperiment, readExperimentFile } from './files';
-import { Icon, IconButton } from './parts';
+import { Icon, IconButton, FullscreenButton } from './parts';
 import { APP_NAME } from './Splash';
 import { getLang, setLang, t as tr, type Lang } from '../i18n';
 import { cloudState, share, signIn, signOut, syncNow, unshare, useCloud } from '../cloud/cloud';
@@ -517,7 +517,11 @@ export function Menu() {
           </div>
         </section>
       </main>
-      <footer className="status">{notice && <span className={'cell ' + (ok ? 'accent' : 'warn')}>{notice}</span>}</footer>
+      <footer className="status">
+        {notice && <span className={'cell ' + (ok ? 'accent' : 'warn')}>{notice}</span>}
+        <div className="spacer" />
+        <FullscreenButton />
+      </footer>
     </div>
   );
 }

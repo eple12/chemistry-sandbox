@@ -1723,3 +1723,23 @@ html:lang(ko) body {
   width: calc(var(--p) * 24);
   height: calc(var(--p) * 26);
 }
+
+/* the full screen button in the status bar's corner, its label above it */
+.status {
+  gap: calc(var(--p) * 6);
+}
+.status .ibtn.mini,
+.touch .status .ibtn.mini {
+  width: calc(var(--p) * 14);
+  height: calc(var(--p) * 13);
+  margin-right: calc(var(--p) * -4);
+}
+@media (hover: hover) {
+  .status .ibtn[data-tip]:hover:not(:disabled)::after {
+    top: auto;
+    bottom: calc(var(--p) * 15);
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+}
