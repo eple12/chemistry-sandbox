@@ -170,6 +170,8 @@ class Store {
   }
 
   private crunching: { since: number; total: number } | null = null;
+  /** A scene to bring into view once the bench is worked out. */
+  private focusLater: number | null = null;
 
   private crunch = () => {
     const c = this.crunching;
@@ -183,6 +185,9 @@ class Store {
       setBusy(null);
       // everything that shows the bench draws again
       this.set({ computed: this.state.computed + 1 });
+      const f = this.focusLater;
+      this.focusLater = null;
+      if (f !== null && f === this.state.scene) this.focusScene(f);
       return;
     }
     const left = timeline.pending(exp, scene, playhead);
@@ -297,7 +302,15 @@ class Store {
     const sc = this.state.exp.scenes[i];
     if (!sc) return;
     let items = sc.ops.flatMap((o) => (o.type === 'place' ? [{ x: o.x, y: o.y, kind: o.kind, variant: o.variant }] : []));
-    if (!items.length) items = Object.values(timeline.at(this.state.exp, i, 0).objs);
+    if (!items.length) {
+      // what is already there: the bench being shown, once it is worked out
+      const w = i === this.state.scene ? this.world() : timeline.at(this.state.exp, i, 0);
+      if (this.crunching) {
+        this.focusLater = i;
+        return;
+      }
+      items = Object.values(w.objs);
+    }
     if (!items.length) return;
     let x0 = Infinity;
     let x1 = -Infinity;
