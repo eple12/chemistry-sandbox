@@ -9,14 +9,31 @@ import { reagentId } from '../chem/substances';
 import { store, useStore } from '../model/store';
 import { Formula } from './Formula';
 import { IconButton } from './parts';
+import { compact, setSheet, useSheet } from './layout';
+import { SheetClose } from './Compact';
 
 const THUMB = 40;
 
-function startDrag(e: React.PointerEvent, item: Parameters<typeof store.set>[0]['spawn']) {
-  if (e.button !== 0) return;
-  e.preventDefault();
-  store.set({ spawn: item, selection: [], popover: null, linkFrom: null });
-  document.body.classList.add('dragging');
+type SpawnArg = NonNullable<Parameters<typeof store.set>[0]['spawn']>;
+
+/** A mouse drags the item out; a finger taps it, then taps the bench (a drag would scroll the list). */
+function grab(item: SpawnArg) {
+  let finger = false;
+  return {
+    onPointerDown: (e: React.PointerEvent) => {
+      finger = e.pointerType !== 'mouse';
+      if (finger || e.button !== 0) return;
+      e.preventDefault();
+      store.set({ spawn: item, selection: [], popover: null, linkFrom: null });
+      document.body.classList.add('dragging');
+      if (compact()) setSheet(null);
+    },
+    onClick: () => {
+      if (!finger) return;
+      store.set({ spawn: { ...item, armed: true }, selection: [], popover: null, linkFrom: null });
+      if (compact()) setSheet(null);
+    },
+  };
 }
 
 function ApparatusItem({ k }: { k: Kind }) {
@@ -26,7 +43,7 @@ function ApparatusItem({ k }: { k: Kind }) {
     return pixelsUrl(r.w, r.h, r.data);
   }, [k.id, pick]);
   return (
-    <div className="item" onPointerDown={(e) => startDrag(e, { item: { type: 'apparatus', kind: k.id, variant: pick }, at: null, valid: false, target: null })}>
+    <div className="item" {...grab({ item: { type: 'apparatus', kind: k.id, variant: pick }, at: null, valid: false, target: null })}>
       <img className="thumb" src={url} alt="" draggable={false} />
       <div className="itext">
         <span>{t(k.name)}</span>
@@ -37,7 +54,11 @@ function ApparatusItem({ k }: { k: Kind }) {
                 key={v.id}
                 className={'chip' + (v.id === pick ? ' on' : '')}
                 onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => store.set({ pick: { ...store.get().pick, [k.id]: v.id } })}
+                onClick={(e) => {
+                  // a size chip only picks the size, it does not pick up the item
+                  e.stopPropagation();
+                  store.set({ pick: { ...store.get().pick, [k.id]: v.id } });
+                }}
               >
                 {v.nominal ?? t(v.label)}
               </button>
@@ -53,9 +74,9 @@ function ApparatusItem({ k }: { k: Kind }) {
 
 function ReagentItem({ r }: { r: Reagent }) {
   return (
-    <div className="ritem" onPointerDown={(e) => startDrag(e, { item: { type: 'reagent', id: r.id }, at: null, valid: false, target: null })}>
+    <div className="ritem" {...grab({ item: { type: 'reagent', id: r.id }, at: null, valid: false, target: null })}>
       <span className="swatch" style={{ background: css(r.swatch) }} />
-      {r.group === 'Mine' ? <span>{r.name}</span> : <Formula text={t(r.label)} />}
+      {r.group === 'Mine' ? <span className="clamp">{r.name}</span> : <Formula text={t(r.label)} />}
     </div>
   );
 }
@@ -86,6 +107,7 @@ function MineGroup() {
 
 export function Library() {
   const tab = useStore((s) => s.libraryTab);
+  const sheet = useSheet();
   const groups = useMemo(() => {
     const g = new Map<string, Kind[]>();
     for (const k of KINDS) g.set(k.group, [...(g.get(k.group) ?? []), k]);
@@ -97,13 +119,14 @@ export function Library() {
     return ['Solutions', 'Liquids', 'Solids', 'Indicators'].filter((k) => g.has(k)).map((k) => [k, g.get(k)!] as const);
   }, []);
   return (
-    <aside className="panel left">
+    <aside className={'panel left' + (sheet === 'library' ? ' open' : '')}>
       <div className="tabs">
         {(['Apparatus', 'Chemicals'] as const).map((name) => (
           <button key={name} className={'tab' + (name === tab ? ' on' : '')} onClick={() => store.set({ libraryTab: name })}>
             {t(name)}
           </button>
         ))}
+        <SheetClose />
       </div>
       <div className="list">
         {tab === 'Apparatus'

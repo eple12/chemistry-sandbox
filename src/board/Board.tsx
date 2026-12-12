@@ -3,7 +3,7 @@ import { Raster } from '../art/raster';
 import { heightMM, Z_PER_MM } from '../apparatus/geometry';
 import { KIND } from '../apparatus/registry';
 import { canMove, dropOn, moveSelection, place, popoverFor, reagentTarget, targetFor } from '../model/actions';
-import { store, type Target } from '../model/store';
+import { store, ZOOM_MAX, ZOOM_MIN, type Target } from '../model/store';
 import { benchFree } from '../sim/world';
 import { project, unproject } from './iso';
 import { draggedIds, frame, GHOST_ID, renderBoard } from './render';
@@ -15,11 +15,15 @@ type Mode =
   | { kind: 'none' }
   | { kind: 'pan'; sx: number; sy: number; cam: { x: number; y: number } }
   | { kind: 'press'; sx: number; sy: number; ax: number; ay: number; hit: number; shift: boolean; moved: boolean }
-  | { kind: 'marquee'; ax: number; ay: number; shift: boolean };
+  | { kind: 'marquee'; ax: number; ay: number; shift: boolean }
+  /** Two fingers: spread to zoom, move together to pan. */
+  | { kind: 'pinch'; d0: number; z0: number; mx: number; my: number; cam: { x: number; y: number } }
+  /** After a pinch, until every finger is up. */
+  | { kind: 'rest' };
 
 const snap = (v: number, step: number) => Math.round(v / step) * step;
 
-export function Board() {
+export function Board({ children }: { children?: React.ReactNode }) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
@@ -34,6 +38,10 @@ export function Board() {
     let queued = false;
     let centred = false;
     let mode: Mode = { kind: 'none' };
+    /** Fingers on the board, in device pixels. */
+    const touches = new Map<number, { vx: number; vy: number }>();
+    /** A tapped library item waits for a finger that came down on the board. */
+    let spawnDown = false;
 
     const draw = () => {
       queued = false;
@@ -128,13 +136,45 @@ export function Board() {
     };
     const clientOf = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY });
 
+    /** Leave whatever one finger started without doing it. */
+    const drop = () => {
+      const s = store.get();
+      if (s.drag || s.marquee) store.set({ drag: null, marquee: null });
+      mode = { kind: 'none' };
+    };
+    const pinchFrom = () => {
+      const [a, b] = [...touches.values()];
+      const s = store.get();
+      mode = { kind: 'pinch', d0: Math.max(1, Math.hypot(a.vx - b.vx, a.vy - b.vy)), z0: s.zoom, mx: (a.vx + b.vx) / 2, my: (a.vy + b.vy) / 2, cam: { ...s.cam } };
+    };
+
     const onDown = (e: PointerEvent) => {
       const s = store.get();
-      if (s.spawn) return;
+      const finger = e.pointerType === 'touch';
+      if (finger) {
+        const p = dev(e);
+        touches.set(e.pointerId, { vx: p.vx, vy: p.vy });
+      }
+      if (s.spawn) {
+        if (s.spawn.armed) {
+          spawnDown = true;
+          onMove(e);
+        }
+        return;
+      }
       if (s.popover) store.set({ popover: null });
       const { vx, vy } = dev(e);
       const { ax, ay } = art(vx, vy);
-      cv.setPointerCapture(e.pointerId);
+      try {
+        cv.setPointerCapture(e.pointerId);
+      } catch {
+        // a pointer the browser no longer tracks: the window listeners still follow it
+      }
+      if (finger && touches.size >= 2) {
+        drop();
+        if (touches.size === 2) pinchFrom();
+        return;
+      }
       if (e.button === 1 || e.button === 2 || (e.button === 0 && keys.space)) {
         mode = { kind: 'pan', sx: vx, sy: vy, cam: { ...s.cam } };
         cv.style.cursor = 'grabbing';
@@ -164,6 +204,10 @@ export function Board() {
           store.set({ selection: [hit] });
         }
         mode = { kind: 'press', sx: vx, sy: vy, ax, ay, hit, shift: e.shiftKey, moved: false };
+      } else if (finger) {
+        // a finger on the empty bench moves the view; it has no box to draw
+        mode = { kind: 'pan', sx: vx, sy: vy, cam: { ...s.cam } };
+        if (s.selection.length) store.set({ selection: [] });
       } else {
         mode = { kind: 'marquee', ax, ay, shift: e.shiftKey };
         if (!e.shiftKey) store.set({ selection: [] });
@@ -172,6 +216,21 @@ export function Board() {
 
     const onMove = (e: PointerEvent) => {
       const { vx, vy, inside } = dev(e);
+      if (touches.has(e.pointerId)) touches.set(e.pointerId, { vx, vy });
+      if (mode.kind === 'rest') return;
+      if (mode.kind === 'pinch') {
+        if (touches.size < 2) return;
+        const [a, b] = [...touches.values()];
+        const m = mode;
+        const nz = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round((m.z0 * Math.hypot(a.vx - b.vx, a.vy - b.vy)) / m.d0)));
+        // the bench point that was under the fingers stays under them
+        const ax0 = m.cam.x + m.mx / m.z0;
+        const ay0 = m.cam.y + m.my / m.z0;
+        const mx = (a.vx + b.vx) / 2;
+        const my = (a.vy + b.vy) / 2;
+        store.set({ zoom: nz, cam: { x: Math.round(ax0 - mx / nz), y: Math.round(ay0 - my / nz) } });
+        return;
+      }
       const { ax, ay } = art(vx, vy);
       const s = store.get();
       const w = store.world();
@@ -260,6 +319,21 @@ export function Board() {
     const onUp = (e: PointerEvent) => {
       const s = store.get();
       const w = store.world();
+      touches.delete(e.pointerId);
+      if (mode.kind === 'pinch' || mode.kind === 'rest') {
+        mode = touches.size ? { kind: 'rest' } : { kind: 'none' };
+        return;
+      }
+      if (s.spawn?.armed) {
+        // the tap that picked the item, or a tap elsewhere: keep waiting for the bench
+        if (!spawnDown) return;
+        spawnDown = false;
+        const sp = s.spawn;
+        if (!sp.at || !sp.valid) {
+          store.set({ spawn: { ...sp, at: null, valid: false, target: null } });
+          return;
+        }
+      }
       if (s.spawn) {
         const sp = s.spawn;
         store.set({ spawn: null });
@@ -314,6 +388,13 @@ export function Board() {
       store.zoomTo(s.zoom + (wheelAcc < 0 ? 1 : -1), vx, vy);
       wheelAcc = 0;
     };
+    const onCancel = (e: PointerEvent) => {
+      touches.delete(e.pointerId);
+      spawnDown = false;
+      if (mode.kind === 'pan') cv.style.cursor = '';
+      if (mode.kind !== 'none') drop();
+      if (touches.size) mode = { kind: 'rest' };
+    };
     const onLeave = () => {
       if (mode.kind === 'none') store.set({ hover: 0, cursor: null });
     };
@@ -322,6 +403,7 @@ export function Board() {
     cv.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
     cv.addEventListener('pointerleave', onLeave);
     cv.addEventListener('wheel', onWheel, { passive: false });
     cv.addEventListener('contextmenu', noMenu);
@@ -331,6 +413,7 @@ export function Board() {
       cv.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
       cv.removeEventListener('pointerleave', onLeave);
       cv.removeEventListener('wheel', onWheel);
       cv.removeEventListener('contextmenu', noMenu);
@@ -340,6 +423,7 @@ export function Board() {
   return (
     <div className="board" ref={wrap}>
       <canvas ref={canvas} />
+      {children}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { REAGENT } from '../chem/reagents';
 import { confirmPopover } from '../model/actions';
@@ -15,6 +15,14 @@ export function Popover() {
   const exp = useStore((s) => s.exp);
   const [draft, setDraft] = useState('');
   const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  // keep it on screen, measured, so it fits a phone as well
+  useLayoutEffect(() => {
+    if (!p || !box.current) return setAt(null);
+    const r = box.current.getBoundingClientRect();
+    setAt({ x: Math.max(4, Math.min(p.x + 12, window.innerWidth - r.width - 4)), y: Math.max(4, Math.min(p.y + 12, window.innerHeight - r.height - 4)) });
+  }, [p]);
   useEffect(() => {
     if (!p) return;
     setDraft(String(p.amount));
@@ -29,12 +37,11 @@ export function Popover() {
     confirmPopover(Number.isFinite(v) ? Math.min(v, p.max ?? v) : 0);
   };
   const cancel = () => store.set({ popover: null });
-  // keep it on screen
-  const x = Math.min(p.x + 12, window.innerWidth - 260);
-  const y = Math.min(p.y + 12, window.innerHeight - 140);
+  const x = at?.x ?? p.x + 12;
+  const y = at?.y ?? p.y + 12;
 
   return (
-    <div className="pop" style={{ left: x, top: y }} onPointerDown={(e) => e.stopPropagation()}>
+    <div ref={box} className="pop" style={{ left: x, top: y, visibility: at ? undefined : 'hidden' }} onPointerDown={(e) => e.stopPropagation()}>
       <div className="row strong">
         <span>{t(TITLE[p.mode])}</span>
         {r && <Formula text={t(r.label)} />}
@@ -49,6 +56,7 @@ export function Popover() {
         <input
           ref={input}
           className="num wide"
+          inputMode="decimal"
           value={draft}
           spellCheck={false}
           onChange={(e) => setDraft(e.target.value)}

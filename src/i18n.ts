@@ -319,6 +319,8 @@ const KO: Record<string, string> = {
   'Gases can only be products': '기체는 생성물에만 넣을 수 있습니다',
   'Close  Esc': '닫기  Esc',
   Close: '닫기',
+  'Tap the bench to place it': '놓을 곳을 실험대에서 누르세요',
+  More: '더 보기',
   'Turn off': '끄기',
   'Turn on': '켜기',
   'No reactions': '반응 없음',

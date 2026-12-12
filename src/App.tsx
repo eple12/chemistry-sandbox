@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { Dock, PlaceHint, SelBar } from './ui/Compact';
+import { useLayout } from './ui/layout';
+import { FullText } from './ui/FullText';
 import { getLang, subscribeLang, t } from './i18n';
 import { Board, keys } from './board/Board';
 import { CM_PER_TILE } from './board/iso';
@@ -124,13 +127,18 @@ function useKeys() {
 function Editor() {
   useKeys();
   const viewing = useStore((s) => !!s.viewer);
+  const layout = useLayout();
   return (
     <div className={'app' + (viewing ? ' watching' : '')}>
       <TopBar />
       {!viewing && <Library />}
-      <Board />
+      <Board>
+        <PlaceHint />
+        <SelBar />
+      </Board>
       <Inspector />
       <SceneBar />
+      {layout === 'narrow' && <Dock />}
       <StatusBar />
       <Popover />
       <Reactions />
@@ -150,6 +158,7 @@ export function App() {
     <>
       {screen === 'menu' ? <Menu key={lang} /> : <Editor key={lang} />}
       {splash && <Splash onDone={done} />}
+      <FullText />
     </>
   );
 }

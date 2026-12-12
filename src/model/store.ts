@@ -37,6 +37,8 @@ export interface Spawn {
   at: { x: number; y: number } | null;
   valid: boolean;
   target: Target | null;
+  /** Picked with a tap: waits for a tap on the bench instead of following a drag. */
+  armed?: boolean;
 }
 
 export interface Popover {

@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { SheetClose } from './Compact';
+import { useSheet } from './layout';
 import { brimML } from '../apparatus/geometry';
 import { KIND, variantOf } from '../apparatus/registry';
 import { COMPONENTS, PHASES } from '../chem/data';
@@ -33,6 +35,7 @@ export function NumField({ value, onCommit, wide }: { value: number; onCommit: (
   return (
     <input
       className={'num' + (wide ? ' wide' : '')}
+      inputMode="decimal"
       value={draft}
       spellCheck={false}
       onChange={(e) => setDraft(e.target.value)}
@@ -453,9 +456,13 @@ export function Inspector() {
   const exp = useStore((s) => s.exp);
   const w = useWorld();
   const sel = selection.map((id) => w.objs[id]).filter(Boolean);
+  const sheet = useSheet();
   return (
-    <aside className="panel right">
-      <div className="head">{sel.length ? t('Properties') : t('Scene')}</div>
+    <aside className={'panel right' + (sheet === 'inspector' ? ' open' : '')}>
+      <div className="head">
+        <span>{sel.length ? t('Properties') : t('Scene')}</span>
+        <SheetClose />
+      </div>
       <div className="body list">
         {sel.length === 1 ? (
           <Single w={w} o={sel[0]} exp={exp} />

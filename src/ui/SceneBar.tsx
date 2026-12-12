@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLayout } from './layout';
 import { t as tr } from '../i18n';
 import { SPEEDS, store, useStore } from '../model/store';
 import { NumField } from './Inspector';
@@ -32,7 +33,7 @@ function SceneTab({ i, name, on }: { i: number; name: string; on: boolean }) {
       />
     );
   return (
-    <button ref={btn} className={'stab' + (on ? ' on' : '')} onClick={() => store.setScene(i)} onDoubleClick={() => !store.get().viewer && setEdit(true)}>
+    <button ref={btn} className={'stab fit' + (on ? ' on' : '')} onClick={() => store.setScene(i)} onDoubleClick={() => !store.get().viewer && setEdit(true)}>
       {name}
     </button>
   );
@@ -154,7 +155,7 @@ function Scrubber() {
 
   return (
     <>
-      <IconButton icon="minus" tip={tr('Zoom timeline out')} disabled={!win} onClick={() => zoomAt(Math.min(Math.max(t, v0), v1), 2)} />
+      <IconButton className="tzoom" icon="minus" tip={tr('Zoom timeline out')} disabled={!win} onClick={() => zoomAt(Math.min(Math.max(t, v0), v1), 2)} />
       <div
         className="scrub"
         ref={track}
@@ -206,7 +207,7 @@ function Scrubber() {
           />
         )}
       </div>
-      <IconButton icon="plus" tip={tr('Zoom timeline in')} disabled={span <= MIN_SPAN + 1e-9} onClick={() => zoomAt(Math.min(Math.max(t, v0), v1), 0.5)} />
+      <IconButton className="tzoom" icon="plus" tip={tr('Zoom timeline in')} disabled={span <= MIN_SPAN + 1e-9} onClick={() => zoomAt(Math.min(Math.max(t, v0), v1), 0.5)} />
     </>
   );
 }
@@ -254,6 +255,7 @@ export function SceneBar() {
   const t = useStore((s) => s.playhead);
   const playing = useStore((s) => s.playing);
   const speed = useStore((s) => s.speed);
+  const narrow = useLayout() === 'narrow';
   const scene = exp.scenes[si];
   return (
     <section className="scenes">
@@ -284,13 +286,20 @@ export function SceneBar() {
             store.set({ playing: !s.playing });
           }}
         />
-        <div className="speeds">
-          {SPEEDS.map((v) => (
-            <button key={v} className={'chip' + (v === speed ? ' on' : '')} onClick={() => store.set({ speed: v })}>
-              x{v}
-            </button>
-          ))}
-        </div>
+        {narrow ? (
+          // one chip that steps through the speeds
+          <button className="chip on" onClick={() => store.set({ speed: SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] })}>
+            x{speed}
+          </button>
+        ) : (
+          <div className="speeds">
+            {SPEEDS.map((v) => (
+              <button key={v} className={'chip' + (v === speed ? ' on' : '')} onClick={() => store.set({ speed: v })}>
+                x{v}
+              </button>
+            ))}
+          </div>
+        )}
         <Scrubber />
         <span className="clock">{fmt(t)}</span>
         {viewing ? <span className="val">{scene.length}</span> : <NumField value={scene.length} onCommit={(v) => store.updateScene(si, { length: Math.max(1, Math.min(3600, Math.round(v))) })} />}

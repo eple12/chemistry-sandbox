@@ -5,10 +5,10 @@ export function Icon({ name, off }: { name: IconName; off?: boolean }) {
   return <img className="icon" src={iconUrl(name, off ? UI.textOff : UI.text)} alt="" draggable={false} />;
 }
 
-export function IconButton(props: { icon: IconName; tip: string; onClick: () => void; disabled?: boolean }) {
+export function IconButton(props: { icon: IconName; tip: string; onClick: () => void; disabled?: boolean; className?: string }) {
   return (
     <button
-      className="ibtn"
+      className={props.className ? `ibtn ${props.className}` : 'ibtn'}
       data-tip={props.tip}
       aria-label={props.tip}
       disabled={props.disabled}

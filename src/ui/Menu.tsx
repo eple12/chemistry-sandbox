@@ -95,7 +95,7 @@ function TutorialCard() {
       <div className="cpic">{pic && <img src={pic} alt="" draggable={false} />}</div>
       <div className="cmeta">
         <span className="ctitle">
-          <Icon name="book" /> {tr(exp.title)}
+          <Icon name="book" /> <span className="fit">{tr(exp.title)}</span>
         </span>
         <span className="dim">{scenes(exp.scenes.length)}</span>
       </div>
@@ -212,7 +212,7 @@ function Card({ e, folders }: { e: Entry; folders: { id: string; name: string }[
           />
         ) : (
           <span className="ctitle" onDoubleClick={(ev) => (ev.stopPropagation(), setRenaming(true))}>
-            {e.title}
+            <span className="fit">{e.title}</span>
           </span>
         )}
         <span className="dim">
