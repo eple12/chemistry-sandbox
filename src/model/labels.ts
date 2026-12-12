@@ -19,6 +19,8 @@ export function labels(exp: Experiment): Map<number, string> {
       count[k.id] = (count[k.id] ?? 0) + 1;
       out.set(op.obj, `${t(k.name)} ${count[k.id]}`);
     }
+  // names the user gave win; the numbering above stays as it was
+  for (const [id, n] of Object.entries(exp.names ?? {})) out.set(Number(id), n);
   byLang.set(exp, out);
   return out;
 }

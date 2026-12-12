@@ -131,6 +131,20 @@ export function checkExperiment(x: unknown): Experiment | null {
     nextId: Math.max(maxId + 1, ref(x.nextId) ? (x.nextId as number) : 0),
     ...(reactions.length ? { reactions } : {}),
     ...(substances.length ? { substances } : {}),
+    ...namesOf(x.names),
     ...(Array.isArray(x.nameTags) && x.nameTags.length ? { nameTags: [...new Set(x.nameTags.filter(ref))].slice(0, 500) as number[] } : {}),
   };
+}
+
+/** Object names: whole-number ids to short text; anything else is left out. */
+export const NAME_MAX = 40;
+function namesOf(v: unknown): { names?: Record<string, string> } {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, n] of Object.entries(v as Record<string, unknown>).slice(0, 500)) {
+    if (!/^\d+$/.test(k) || typeof n !== 'string') continue;
+    const s = n.trim().slice(0, NAME_MAX);
+    if (s) out[k] = s;
+  }
+  return Object.keys(out).length ? { names: out } : {};
 }

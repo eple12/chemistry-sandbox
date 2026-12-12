@@ -26,6 +26,8 @@ export interface Experiment {
   substances?: CustomSubstance[];
   /** Objects whose names show on the bench, by id. */
   nameTags?: number[];
+  /** Names the user gave objects, by id; the rest go by kind and number. */
+  names?: Record<string, string>;
 }
 
 export const newExperiment = (): Experiment => ({

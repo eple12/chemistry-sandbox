@@ -12,7 +12,65 @@ const LINE = FONT7.ascent + FONT7.descent;
 /** Digits share one advance, so a changing readout keeps its width; a narrow digit sits in the middle of its cell. */
 const DIGIT_A = Math.max(...'0123456789'.split('').map((d) => G[d].a));
 const isDigit = (ch: string) => ch >= '0' && ch <= '9';
-const advance = (ch: string) => (isDigit(ch) ? DIGIT_A : (G[ch] ?? G['?']).a);
+
+/**
+ * A letter the bitmap tables lack (any name a person types) is read off the Galmuri7 web font:
+ * at 8 px it lands on the same pixels as the bitmap font. Until the font has loaded, '?' stands in
+ * and the board is drawn again once it arrives.
+ */
+const BASE_ROW = 12;
+let fontReady = false;
+let fontWaiting = false;
+const onFont: (() => void)[] = [];
+export const whenGlyphsLoad = (f: () => void) => onFont.push(f);
+function glyphOf(ch: string): Glyph {
+  const g = G[ch];
+  if (g) return g;
+  if (typeof document === 'undefined') return G['?'];
+  if (!fontReady) {
+    fontReady = document.fonts.check('8px Galmuri7', ch);
+    if (!fontReady) {
+      if (!fontWaiting) {
+        fontWaiting = true;
+        document.fonts.load('8px Galmuri7', ch).then(() => {
+          fontReady = true;
+          onFont.forEach((f) => f());
+        });
+      }
+      return G['?'];
+    }
+  }
+  const S = 24;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const x = c.getContext('2d', { willReadFrequently: true })!;
+  x.font = '8px Galmuri7';
+  x.fillStyle = '#000';
+  x.fillText(ch, 2, BASE_ROW);
+  const d = x.getImageData(0, 0, S, S).data;
+  let x0 = S, x1 = -1, y0 = S, y1 = -1;
+  for (let j = 0; j < S; j++)
+    for (let i = 0; i < S; i++)
+      if (d[(j * S + i) * 4 + 3] > 127) {
+        x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j);
+      }
+  const a = Math.round(x.measureText(ch).width);
+  let made: Glyph;
+  if (x1 < 0) made = { a, x: 0, y: 0, w: 0, h: 0, b: '' };
+  else {
+    const rows: string[] = [];
+    for (let j = y0; j <= y1; j++) {
+      let r = '';
+      for (let i = x0; i <= x1; i++) r += d[(j * S + i) * 4 + 3] > 127 ? '#' : '.';
+      rows.push(r);
+    }
+    made = { a, x: x0 - 2, y: BASE_ROW - 1 - y1, w: x1 - x0 + 1, h: y1 - y0 + 1, b: rows.join('/') };
+  }
+  G[ch] = made;
+  return made;
+}
+const advance = (ch: string) => (isDigit(ch) ? DIGIT_A : glyphOf(ch).a);
 
 export function textWidth(s: string): number {
   let w = 0;
@@ -25,8 +83,8 @@ export function drawText(r: Raster, x: number, y: number, s: string, color: Hex)
   let cx = x;
   const base = y + FONT7.ascent;
   for (const ch of s) {
-    const g = G[ch] ?? G['?'];
-    const rows = g.b.split('/');
+    const g = glyphOf(ch);
+    const rows = g.b ? g.b.split('/') : [];
     const top = base - g.y - g.h;
     const pad = isDigit(ch) ? Math.floor((DIGIT_A - g.a) / 2) : 0;
     for (let j = 0; j < rows.length; j++)

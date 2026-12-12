@@ -196,6 +196,18 @@ class Store {
     setTimeout(this.crunch, 0);
   };
 
+  /** Give an object a name of its own; an empty name goes back to the kind and number. */
+  renameObject(id: number, name: string) {
+    const { exp } = this.state;
+    const names = { ...exp.names };
+    const n = name.trim().slice(0, 40);
+    if (n) names[id] = n;
+    else delete names[id];
+    if ((exp.names?.[id] ?? '') === (names[id] ?? '')) return;
+    const { names: _, ...rest } = exp;
+    this.commit(Object.keys(names).length ? { ...rest, names } : rest);
+  }
+
   /** Show or hide an object's name on the bench. Undoable like any change. */
   toggleNameTag(id: number) {
     const { exp } = this.state;

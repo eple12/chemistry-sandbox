@@ -214,7 +214,9 @@ function Single({ w, o, exp }: { w: World; o: Obj; exp: Experiment }) {
   return (
     <>
       <div className="row strong">
-        <span>{labelOf(exp, o.id)}</span>
+        <ObjectName id={o.id} exp={exp} />
+      </div>
+      <div className="row">
         {size && <span className="dim">{size}</span>}
         <NameTagToggle id={o.id} exp={exp} />
       </div>
@@ -489,5 +491,51 @@ function NameTagToggle({ id, exp }: { id: number; exp: Experiment }) {
     <button className={'chip nametag' + (on ? ' on' : '')} onClick={() => store.toggleNameTag(id)}>
       {t('Name on bench')}
     </button>
+  );
+}
+
+/** The object's name; the pencil (or a double click) lets it be renamed. Emptied, it goes back to kind and number. */
+function ObjectName({ id, exp }: { id: number; exp: Experiment }) {
+  const viewing = useStore((s) => !!s.viewer);
+  const name = labelOf(exp, id);
+  const [edit, setEdit] = useState(false);
+  const [draft, setDraft] = useState(name);
+  useEffect(() => setEdit(false), [id]);
+  if (edit)
+    return (
+      <input
+        className="num name-in objname"
+        autoFocus
+        maxLength={40}
+        value={draft}
+        spellCheck={false}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => {
+          setEdit(false);
+          store.renameObject(id, draft);
+        }}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+          if (e.key === 'Escape') {
+            setDraft(name);
+            setEdit(false);
+          }
+        }}
+      />
+    );
+  const start = () => {
+    if (viewing) return;
+    setDraft(name);
+    setEdit(true);
+  };
+  return (
+    <>
+      <span className="fit objname" onDoubleClick={start}>
+        {name}
+      </span>
+      {!viewing && <IconButton icon="pencil" tip={t('Rename')} onClick={start} />}
+    </>
   );
 }

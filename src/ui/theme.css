@@ -1817,3 +1817,17 @@ html:lang(ko) body {
 .chip.nametag {
   margin-left: auto;
 }
+
+/* the object's name in the inspector, and its field while renaming */
+.row.strong .objname {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.num.name-in.objname {
+  flex: 1;
+  width: auto;
+}
+.row.strong:has(.objname) {
+  flex-wrap: nowrap;
+  gap: calc(var(--p) * 3);
+}
