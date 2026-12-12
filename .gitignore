@@ -1,0 +1,7 @@
+node_modules
+dist
+dist-lab
+*.experiment.json
+bench.txt
+independent-review.md
+.claude

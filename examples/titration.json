@@ -1,0 +1,24 @@
+{
+  "title": "Acid base titration",
+  "scenes": [
+    {
+      "name": "Titrate",
+      "length": 150,
+      "note": "0.1 M NaOH from a burette into 25 mL of 0.1 M HCl with phenolphthalein.",
+      "steps": [
+        { "t": 0, "do": "place", "kind": "burette", "variant": "50", "as": "burette" },
+        { "do": "place", "kind": "erlenmeyer", "variant": "250", "on": "burette", "as": "flask" },
+        { "do": "add", "obj": "burette", "reagent": "NaOH-0.1", "amount": 50 },
+        { "do": "add", "obj": "flask", "reagent": "HCl-0.1", "amount": 25 },
+        { "do": "add", "obj": "flask", "reagent": "phph", "amount": 3 },
+        { "do": "place", "kind": "phmeter", "on": "flask", "as": "probe" },
+        { "t": 5, "do": "valve", "obj": "burette", "mLps": 0.25 },
+        { "t": 145, "do": "valve", "obj": "burette", "mLps": 0 }
+      ]
+    }
+  ],
+  "report": {
+    "at": [{ "scene": 0, "t": 100 }, { "scene": 0 }],
+    "series": [{ "obj": "flask", "quantity": "pH", "every": 10 }]
+  }
+}

@@ -1,0 +1,131 @@
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { getLang, subscribeLang, t } from './i18n';
+import { Board, keys } from './board/Board';
+import { CM_PER_TILE } from './board/iso';
+import { deleteSelection, duplicateSelection, moveSelection, rotateSelection } from './model/actions';
+import { store, useStore, useWorld } from './model/store';
+import { Inspector } from './ui/Inspector';
+import { Library } from './ui/Library';
+import { Popover } from './ui/Popover';
+import { Reactions } from './ui/Reactions';
+import { Substances } from './ui/Substances';
+import { SceneBar } from './ui/SceneBar';
+import { TopBar } from './ui/TopBar';
+import { Menu } from './ui/Menu';
+import { Splash } from './ui/Splash';
+
+function StatusBar() {
+  const cursor = useStore((s) => s.cursor);
+  const sel = useStore((s) => s.selection.length);
+  const linking = useStore((s) => s.linkFrom !== null);
+  const notice = useStore((s) => s.notice);
+  const ok = useStore((s) => s.noticeOk);
+  const w = useWorld();
+  const count = Object.keys(w.objs).length;
+  const failed = w.failed.length;
+  return (
+    <footer className="status">
+      <span className="cell">{cursor ? `X ${cursor.x * CM_PER_TILE}  Y ${cursor.y * CM_PER_TILE} cm` : ''}</span>
+      {linking && <span className="cell accent">{t('Click the vessel the tube goes to')}</span>}
+      {notice && <span className={'cell ' + (ok ? 'accent' : 'warn')}>{notice}</span>}
+      <div className="spacer" />
+      {failed > 0 && <span className="cell warn">{t(failed > 1 ? '{n} steps skipped' : '{n} step skipped', { n: failed })}</span>}
+      <span className="cell">{sel ? t('{n} of {m} selected', { n: sel, m: count }) : t(count === 1 ? '{n} object' : '{n} objects', { n: count })}</span>
+    </footer>
+  );
+}
+
+const NUDGE: Record<string, [number, number]> = {
+  ArrowUp: [0, -1],
+  ArrowRight: [1, 0],
+  ArrowDown: [0, 1],
+  ArrowLeft: [-1, 0],
+};
+
+function useKeys() {
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || store.get().editor || store.get().subsEditor || store.get().screen !== 'editor') return;
+      const mod = e.ctrlKey || e.metaKey;
+      const k = e.key;
+      const w = store.world();
+      if (k === ' ') {
+        keys.space = true;
+        e.preventDefault();
+        return;
+      }
+      if (mod && k.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) store.redo();
+        else store.undo();
+      } else if (mod && k.toLowerCase() === 'y') {
+        e.preventDefault();
+        store.redo();
+      } else if (mod && k.toLowerCase() === 'd') {
+        e.preventDefault();
+        duplicateSelection(w);
+      } else if (mod && k.toLowerCase() === 'a') {
+        e.preventDefault();
+        store.set({ selection: Object.keys(w.objs).map(Number) });
+      } else if (k === 'Delete' || k === 'Backspace') {
+        deleteSelection(w);
+      } else if (k.toLowerCase() === 'r' && !mod) {
+        rotateSelection(w, e.shiftKey ? -1 : 1);
+      } else if (k === 'Escape') {
+        document.body.classList.remove('dragging');
+        store.set({ selection: [], spawn: null, drag: null, marquee: null, popover: null, linkFrom: null });
+      } else if (k === 'Enter' && !mod) {
+        store.set({ playing: !store.get().playing });
+      } else if (NUDGE[k]) {
+        e.preventDefault();
+        const step = e.altKey ? 0.25 : 0.5;
+        moveSelection(w, NUDGE[k][0] * step, NUDGE[k][1] * step);
+      } else if (k === '+' || k === '=') {
+        store.zoomTo(store.get().zoom + 1);
+      } else if (k === '-' || k === '_') {
+        store.zoomTo(store.get().zoom - 1);
+      }
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.key === ' ') keys.space = false;
+    };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+    };
+  }, []);
+}
+
+function Editor() {
+  useKeys();
+  return (
+    <div className="app">
+      <TopBar />
+      <Library />
+      <Board />
+      <Inspector />
+      <SceneBar />
+      <StatusBar />
+      <Popover />
+      <Reactions />
+      <Substances />
+    </div>
+  );
+}
+
+export function App() {
+  const screen = useStore((s) => s.screen);
+  // a new language redraws everything
+  const lang = useSyncExternalStore(subscribeLang, getLang);
+  const [splash, setSplash] = useState(true);
+  const done = useCallback(() => setSplash(false), []);
+  return (
+    <>
+      {screen === 'menu' ? <Menu key={lang} /> : <Editor key={lang} />}
+      {splash && <Splash onDone={done} />}
+    </>
+  );
+}

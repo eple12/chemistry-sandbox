@@ -1,0 +1,32 @@
+{
+  "title": "Glucose fermentation",
+  "substances": ["Glucose"],
+  "reactions": [
+    { "name": "Fermentation", "equation": "Glucose -> 2 C2H5OH + 2 g:CO2", "k": 0.00001, "Ea": 40 }
+  ],
+  "scenes": [
+    {
+      "name": "Dissolve",
+      "length": 60,
+      "steps": [
+        { "do": "place", "kind": "hotplate", "as": "plate" },
+        { "do": "place", "kind": "erlenmeyer", "variant": "250", "on": "plate", "as": "flask" },
+        { "do": "add", "obj": "flask", "reagent": "water", "amount": 100 },
+        { "do": "add", "obj": "flask", "reagent": "Glucose", "amount": 9 },
+        { "do": "stir", "obj": "plate" }
+      ]
+    },
+    {
+      "name": "Ferment",
+      "length": 600,
+      "steps": [
+        { "do": "place", "kind": "syringe", "as": "syringe" },
+        { "do": "tube", "from": "flask", "to": "syringe" },
+        { "do": "heat", "obj": "plate", "celsius": 37 }
+      ]
+    }
+  ],
+  "report": {
+    "series": [{ "obj": "syringe", "quantity": "reading", "scene": 1, "every": 60 }]
+  }
+}

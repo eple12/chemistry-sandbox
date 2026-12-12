@@ -1,0 +1,135 @@
+// Checks an experiment read from a file or from storage, so a bad file cannot break the app.
+import { KIND } from '../apparatus/registry';
+import { reactionReady, type CustomReaction, type Term } from '../chem/custom';
+import { REAGENT } from '../chem/reagents';
+import { compId, phaseId, reagentId, substanceOk, type CustomSubstance } from '../chem/substances';
+import type { Experiment, Scene } from './timeline';
+import type { Op } from './world';
+
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const str = (v: unknown): v is string => typeof v === 'string';
+const ref = (v: unknown) => num(v) && Number.isInteger(v);
+const rec = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+export const MAX_SCENE_S = 3600;
+
+function opOk(o: Record<string, unknown>, mine: ReadonlySet<string>): boolean {
+  if (!ref(o.id) || !num(o.t) || (o.t as number) < 0) return false;
+  switch (o.type) {
+    case 'place':
+      return ref(o.obj) && str(o.kind) && !!KIND[o.kind] && str(o.variant) && num(o.x) && num(o.y) && [0, 1, 2, 3].includes(o.rot as number) && (o.on === null || ref(o.on));
+    case 'move':
+      return ref(o.obj) && num(o.x) && num(o.y) && (o.on === null || ref(o.on));
+    case 'rotate':
+      return ref(o.obj) && [0, 1, 2, 3].includes(o.rot as number);
+    case 'remove':
+    case 'tare':
+    case 'empty':
+      return ref(o.obj);
+    case 'set':
+      return ref(o.obj) && str(o.key) && num(o.value);
+    case 'add':
+      return ref(o.obj) && str(o.reagent) && (mine.has(o.reagent) || (!o.reagent.startsWith('my:') && !!REAGENT[o.reagent])) && num(o.amount) && (o.amount as number) > 0 && (o.amount as number) < 1e5;
+    case 'transfer':
+      return ref(o.from) && ref(o.to) && num(o.mL);
+    case 'link':
+      return ref(o.link) && ref(o.a) && ref(o.b);
+    case 'unlink':
+      return ref(o.link);
+    default:
+      return false;
+  }
+}
+
+function termOk(t: unknown): t is Term {
+  return rec(t) && str(t.sp) && num(t.n) && t.n > 0 && t.n <= 100;
+}
+
+function reactionOf(r: unknown, mine: ReadonlySet<string>): CustomReaction | null {
+  if (!rec(r) || !ref(r.id) || !Array.isArray(r.left) || !Array.isArray(r.right)) return null;
+  if (!r.left.every(termOk) || !r.right.every(termOk) || !num(r.k) || r.k < 0 || !num(r.Ea)) return null;
+  const out: CustomReaction = {
+    id: r.id as number,
+    name: str(r.name) ? r.name.slice(0, 80) : 'Reaction',
+    on: r.on === true,
+    left: r.left.map((t) => ({ sp: t.sp, n: t.n })),
+    right: r.right.map((t) => ({ sp: t.sp, n: t.n })),
+    k: r.k,
+    Ea: Math.max(0, Math.min(500, r.Ea)),
+  };
+  // a reaction naming species this version does not know stays, switched off
+  if (out.on && !reactionReady(out, mine)) out.on = false;
+  return out;
+}
+
+function substanceOf(s: unknown): CustomSubstance | null {
+  if (!rec(s) || !ref(s.id) || (s.id as number) < 0 || !str(s.name) || !num(s.M) || !num(s.rho) || !num(s.dHf)) return null;
+  const out: CustomSubstance = {
+    id: s.id as number,
+    name: s.name.slice(0, 40),
+    formula: str(s.formula) ? s.formula.slice(0, 40) : '',
+    M: s.M,
+    state: s.state === 'l' ? 'l' : 's',
+    rho: s.rho,
+    solubility: num(s.solubility) ? s.solubility : null,
+    miscible: s.miscible === true,
+    dHf: s.dHf,
+    dHsol: num(s.dHsol) ? s.dHsol : 0,
+    ...(num(s.rotation) && s.rotation !== 0 ? { rotation: s.rotation } : {}),
+    color: num(s.color) ? (s.color as number) & 0xffffff : 0xf4f4f0,
+  };
+  return substanceOk(out) ? out : null;
+}
+
+/** A checked copy of x, or null when it is not an experiment. */
+export function checkExperiment(x: unknown): Experiment | null {
+  if (!rec(x) || x.version !== 2 || !Array.isArray(x.scenes) || !x.scenes.length || x.scenes.length > 200) return null;
+  const substances: CustomSubstance[] = [];
+  if (x.substances !== undefined) {
+    if (!Array.isArray(x.substances) || x.substances.length > 100) return null;
+    for (const s of x.substances) {
+      const c = substanceOf(s);
+      if (!c || substances.some((q) => q.id === c.id)) return null;
+      substances.push(c);
+    }
+  }
+  const mine = new Set(substances.flatMap((s) => [reagentId(s.id), compId(s.id), 'ph:' + phaseId(s.id)]));
+  const scenes: Scene[] = [];
+  let maxId = 0;
+  for (const s of x.scenes) {
+    if (!rec(s) || !ref(s.id) || !Array.isArray(s.ops) || !num(s.length)) return null;
+    const ops: Op[] = [];
+    for (const o of s.ops) {
+      if (!rec(o) || !opOk(o, mine)) return null;
+      ops.push({ ...(o as unknown as Op) });
+    }
+    ops.sort((a, b) => a.t - b.t);
+    for (const o of ops) for (const k of ['id', 'obj', 'link'] as const) if (ref((o as never)[k])) maxId = Math.max(maxId, (o as never)[k]);
+    maxId = Math.max(maxId, s.id as number);
+    scenes.push({
+      id: s.id as number,
+      name: str(s.name) ? s.name.slice(0, 40) : 'Scene',
+      length: Math.max(1, Math.min(MAX_SCENE_S, s.length)),
+      ops,
+      ...(str(s.note) && s.note.trim() ? { note: s.note.slice(0, 600) } : {}),
+    });
+  }
+  const reactions: CustomReaction[] = [];
+  if (x.reactions !== undefined) {
+    if (!Array.isArray(x.reactions)) return null;
+    for (const r of x.reactions) {
+      const c = reactionOf(r, mine);
+      if (!c) return null;
+      reactions.push(c);
+      maxId = Math.max(maxId, c.id);
+    }
+  }
+  return {
+    version: 2,
+    title: str(x.title) ? x.title.slice(0, 80) : 'Untitled',
+    scenes,
+    nextId: Math.max(maxId + 1, ref(x.nextId) ? (x.nextId as number) : 0),
+    ...(reactions.length ? { reactions } : {}),
+    ...(substances.length ? { substances } : {}),
+  };
+}

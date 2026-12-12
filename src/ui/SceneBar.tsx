@@ -1,0 +1,302 @@
+import { useEffect, useRef, useState } from 'react';
+import { t as tr } from '../i18n';
+import { SPEEDS, store, useStore } from '../model/store';
+import { NumField } from './Inspector';
+import { clock, IconButton } from './parts';
+
+function SceneTab({ i, name, on }: { i: number; name: string; on: boolean }) {
+  const [edit, setEdit] = useState(false);
+  const [draft, setDraft] = useState(name);
+  const btn = useRef<HTMLButtonElement>(null);
+  useEffect(() => setDraft(name), [name]);
+  // the current scene's tab stays in view
+  useEffect(() => {
+    if (on) btn.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [on]);
+  if (edit)
+    return (
+      <input
+        className="stab on edit"
+        autoFocus
+        value={draft}
+        spellCheck={false}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => {
+          setEdit(false);
+          const n = draft.trim();
+          if (n && n !== name) store.updateScene(i, { name: n });
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === 'Escape') (e.target as HTMLInputElement).blur();
+        }}
+      />
+    );
+  return (
+    <button ref={btn} className={'stab' + (on ? ' on' : '')} onClick={() => store.setScene(i)} onDoubleClick={() => setEdit(true)}>
+      {name}
+    </button>
+  );
+}
+
+const MIN_SPAN = 2;
+/** Labelled step and the unlabelled step between, in seconds. */
+const TICKS: [number, number][] = [
+  [0.25, 0.05],
+  [0.5, 0.1],
+  [1, 0.25],
+  [2, 0.5],
+  [5, 1],
+  [10, 2],
+  [15, 5],
+  [30, 5],
+  [60, 10],
+  [120, 30],
+  [300, 60],
+  [600, 120],
+  [1200, 300],
+];
+
+/** A tick label: as precise as the step needs. */
+const tickLabel = (x: number, step: number) => {
+  const m = Math.floor(x / 60 + 1e-9);
+  const s = x - m * 60;
+  const d = step < 0.5 ? 2 : step < 1 ? 1 : 0;
+  return `${m}:${s.toFixed(d).padStart(d ? 3 + d : 2, '0')}`;
+};
+const uiPx = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--p')) || 1;
+
+/** The timeline. Wheel zooms around the cursor, Shift + wheel pans; zoomed, an overview strip shows where. */
+function Scrubber() {
+  const exp = useStore((s) => s.exp);
+  const si = useStore((s) => s.scene);
+  const t = useStore((s) => s.playhead);
+  const playing = useStore((s) => s.playing);
+  const scene = exp.scenes[si];
+  const len = scene.length;
+  const track = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(400);
+  useEffect(() => {
+    const ro = new ResizeObserver(() => setWidth(track.current!.getBoundingClientRect().width));
+    ro.observe(track.current!);
+    return () => ro.disconnect();
+  }, []);
+  // the visible window in seconds; null shows the whole scene
+  const [win, setWin] = useState<[number, number] | null>(null);
+  useEffect(() => setWin(null), [si, len]);
+  const [v0, v1] = win ?? [0, len];
+  const span = v1 - v0;
+
+  const clampWin = (a: number, b: number): [number, number] | null => {
+    let w = Math.max(MIN_SPAN, Math.min(len, b - a));
+    if (w >= len - 1e-9) return null;
+    a = Math.max(0, Math.min(len - w, a));
+    return [a, a + w];
+  };
+  const zoomAt = (at: number, factor: number) => {
+    const w = span * factor;
+    const f = span > 0 ? (at - v0) / span : 0.5;
+    setWin(clampWin(at - f * w, at - f * w + w));
+  };
+  // keep the playhead in view while it runs or is moved elsewhere
+  useEffect(() => {
+    if (!win) return;
+    if (t > v1 || t < v0) setWin(clampWin(playing ? t - span * 0.1 : t - span / 2, (playing ? t - span * 0.1 : t - span / 2) + span));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t]);
+  // wheel needs a non-passive listener to keep the page from scrolling
+  const state = useRef({ v0, v1, span, len, zoomAt, clampWin });
+  state.current = { v0, v1, span, len, zoomAt, clampWin };
+  useEffect(() => {
+    const el = track.current!;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const { v0, span, zoomAt, clampWin } = state.current;
+      const r = el.getBoundingClientRect();
+      const at = v0 + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * span;
+      const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+      if (dx) {
+        const d = (dx / r.width) * span;
+        setWin(clampWin(v0 + d, v0 + d + span));
+      } else zoomAt(at, e.deltaY < 0 ? 0.8 : 1.25);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
+
+  const seekAt = (clientX: number) => {
+    const r = track.current!.getBoundingClientRect();
+    const f = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+    store.set({ playing: false });
+    store.seek(v0 + f * span);
+  };
+  const pct = (x: number) => `${((x - v0) / span) * 100}%`;
+  const inView = (x: number) => x >= v0 - 1e-9 && x <= v1 + 1e-9;
+  const times = [...new Set(scene.ops.map((o) => o.t))].filter(inView);
+  // pick the finest step whose labels still fit side by side
+  const p = uiPx();
+  const perSec = width / Math.max(span, 1e-9);
+  const [step, minor] =
+    TICKS.find(([st]) => st * perSec >= (tickLabel(v1, st).length * 5 + 10) * p) ?? TICKS[TICKS.length - 1];
+  const majors: number[] = [];
+  for (let k = Math.ceil(v0 / step - 1e-9); k * step <= v1 + 1e-9 && majors.length < 60; k++) majors.push(k * step);
+  const minors: number[] = [];
+  if (minor * perSec >= 4 * p)
+    for (let k = Math.ceil(v0 / minor - 1e-9); k * minor <= v1 + 1e-9 && minors.length < 300; k++) {
+      const x = k * minor;
+      if (Math.abs(x / step - Math.round(x / step)) > 1e-6) minors.push(x);
+    }
+  // a label too near either end would spill past the track
+  const edge = 12 * p;
+  const labelled = (x: number) => {
+    const px = (x - v0) * perSec;
+    return px >= edge && px <= width - edge;
+  };
+
+  return (
+    <>
+      <IconButton icon="minus" tip={tr('Zoom timeline out')} disabled={!win} onClick={() => zoomAt(Math.min(Math.max(t, v0), v1), 2)} />
+      <div
+        className="scrub"
+        ref={track}
+        onPointerDown={(e) => {
+          (e.target as HTMLElement).setPointerCapture(e.pointerId);
+          seekAt(e.clientX);
+        }}
+        onPointerMove={(e) => {
+          if (e.buttons & 1) seekAt(e.clientX);
+        }}
+      >
+        <div className="rail" />
+        <div className="fill" style={{ width: t <= v0 ? 0 : t >= v1 ? '100%' : pct(t) }} />
+        {minors.map((x) => (
+          <div key={'n' + x} className="tick minor" style={{ left: pct(x) }} />
+        ))}
+        {majors.map((x) => (
+          <div key={'t' + x} className="tick" style={{ left: pct(x) }}>
+            {labelled(x) && <span>{tickLabel(x, step)}</span>}
+          </div>
+        ))}
+        {times.map((x) => (
+          <div key={x} className="mark" style={{ left: pct(x) }} />
+        ))}
+        {inView(t) && <div className="knob" style={{ left: pct(t) }} />}
+        {win && (
+          <div
+            className="ov"
+            style={{ left: `${(v0 / len) * 100}%`, width: `${(span / len) * 100}%` }}
+            onPointerDown={(e) => {
+              // drag the strip to move the window
+              e.stopPropagation();
+              (e.target as HTMLElement).setPointerCapture(e.pointerId);
+              const r = track.current!.getBoundingClientRect();
+              const x0 = e.clientX;
+              const a0 = v0;
+              const el = e.target as HTMLElement;
+              const move = (m: PointerEvent) => {
+                const d = ((m.clientX - x0) / r.width) * len;
+                setWin(clampWin(a0 + d, a0 + d + span));
+              };
+              const up = () => {
+                el.removeEventListener('pointermove', move);
+                el.removeEventListener('pointerup', up);
+              };
+              el.addEventListener('pointermove', move);
+              el.addEventListener('pointerup', up);
+            }}
+          />
+        )}
+      </div>
+      <IconButton icon="plus" tip={tr('Zoom timeline in')} disabled={span <= MIN_SPAN + 1e-9} onClick={() => zoomAt(Math.min(Math.max(t, v0), v1), 0.5)} />
+    </>
+  );
+}
+
+function usePlayback() {
+  const playing = useStore((s) => s.playing);
+  useEffect(() => {
+    if (!playing) return;
+    let last = performance.now();
+    let raf = 0;
+    // ms of simulation work per simulated second, so heavy benches slow down instead of freezing
+    let cost = 0;
+    const tick = (now: number) => {
+      const s = store.get();
+      const len = s.exp.scenes[s.scene].length;
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      let step = dt * s.speed;
+      // until the cost is known, take small steps
+      step = Math.min(step, cost > 0 ? 30 / cost : 2);
+      const next = s.playhead + step;
+      if (next >= len) {
+        store.seek(len);
+        store.set({ playing: false });
+        return;
+      }
+      // keep the raw time so slow speeds still move between snapped steps
+      const t0 = performance.now();
+      store.set({ playhead: next });
+      store.world();
+      const ms = performance.now() - t0;
+      if (step >= 0.5) cost = cost ? cost * 0.7 + (ms / step) * 0.3 : ms / step;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [playing]);
+}
+
+export function SceneBar() {
+  usePlayback();
+  const exp = useStore((s) => s.exp);
+  const si = useStore((s) => s.scene);
+  const t = useStore((s) => s.playhead);
+  const playing = useStore((s) => s.playing);
+  const speed = useStore((s) => s.speed);
+  const scene = exp.scenes[si];
+  return (
+    <section className="scenes">
+      <div className="srow">
+        <div
+          className="stabs"
+          onWheel={(e) => {
+            // a mouse wheel scrolls the tabs sideways
+            e.currentTarget.scrollLeft += e.deltaY;
+          }}
+        >
+          {exp.scenes.map((s, i) => (
+            <SceneTab key={s.id} i={i} name={s.name} on={i === si} />
+          ))}
+        </div>
+        <IconButton icon="plus" tip={tr('New scene')} onClick={() => store.addScene()} />
+        <div className="spacer" />
+        {exp.scenes.length > 1 && <IconButton icon="trash" tip={tr('Delete scene')} onClick={() => store.deleteScene(si)} />}
+      </div>
+      <div className="srow play">
+        <IconButton icon="start" tip={tr('To start')} onClick={() => store.set({ playhead: 0, playing: false })} />
+        <IconButton
+          icon={playing ? 'pause' : 'play'}
+          tip={playing ? tr('Pause') : tr('Play')}
+          onClick={() => {
+            const s = store.get();
+            if (!s.playing && s.playhead >= scene.length) store.set({ playhead: 0 });
+            store.set({ playing: !s.playing });
+          }}
+        />
+        <div className="speeds">
+          {SPEEDS.map((v) => (
+            <button key={v} className={'chip' + (v === speed ? ' on' : '')} onClick={() => store.set({ speed: v })}>
+              x{v}
+            </button>
+          ))}
+        </div>
+        <Scrubber />
+        <span className="clock">{fmt(t)}</span>
+        <NumField value={scene.length} onCommit={(v) => store.updateScene(si, { length: Math.max(1, Math.min(3600, Math.round(v))) })} />
+        <span className="unit">s</span>
+      </div>
+    </section>
+  );
+}
+
+const fmt = clock;
