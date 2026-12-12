@@ -123,10 +123,11 @@ function useKeys() {
 
 function Editor() {
   useKeys();
+  const viewing = useStore((s) => !!s.viewer);
   return (
-    <div className="app">
+    <div className={'app' + (viewing ? ' watching' : '')}>
       <TopBar />
-      <Library />
+      {!viewing && <Library />}
       <Board />
       <Inspector />
       <SceneBar />

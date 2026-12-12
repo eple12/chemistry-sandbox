@@ -32,7 +32,7 @@ function SceneTab({ i, name, on }: { i: number; name: string; on: boolean }) {
       />
     );
   return (
-    <button ref={btn} className={'stab' + (on ? ' on' : '')} onClick={() => store.setScene(i)} onDoubleClick={() => setEdit(true)}>
+    <button ref={btn} className={'stab' + (on ? ' on' : '')} onClick={() => store.setScene(i)} onDoubleClick={() => !store.get().viewer && setEdit(true)}>
       {name}
     </button>
   );
@@ -250,6 +250,7 @@ export function SceneBar() {
   usePlayback();
   const exp = useStore((s) => s.exp);
   const si = useStore((s) => s.scene);
+  const viewing = useStore((s) => !!s.viewer);
   const t = useStore((s) => s.playhead);
   const playing = useStore((s) => s.playing);
   const speed = useStore((s) => s.speed);
@@ -268,9 +269,9 @@ export function SceneBar() {
             <SceneTab key={s.id} i={i} name={s.name} on={i === si} />
           ))}
         </div>
-        <IconButton icon="plus" tip={tr('New scene')} onClick={() => store.addScene()} />
+        {!viewing && <IconButton icon="plus" tip={tr('New scene')} onClick={() => store.addScene()} />}
         <div className="spacer" />
-        {exp.scenes.length > 1 && <IconButton icon="trash" tip={tr('Delete scene')} onClick={() => store.deleteScene(si)} />}
+        {!viewing && exp.scenes.length > 1 && <IconButton icon="trash" tip={tr('Delete scene')} onClick={() => store.deleteScene(si)} />}
       </div>
       <div className="srow play">
         <IconButton icon="start" tip={tr('To start')} onClick={() => store.set({ playhead: 0, playing: false })} />
@@ -292,7 +293,7 @@ export function SceneBar() {
         </div>
         <Scrubber />
         <span className="clock">{fmt(t)}</span>
-        <NumField value={scene.length} onCommit={(v) => store.updateScene(si, { length: Math.max(1, Math.min(3600, Math.round(v))) })} />
+        {viewing ? <span className="val">{scene.length}</span> : <NumField value={scene.length} onCommit={(v) => store.updateScene(si, { length: Math.max(1, Math.min(3600, Math.round(v))) })} />}
         <span className="unit">s</span>
       </div>
     </section>

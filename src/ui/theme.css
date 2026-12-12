@@ -1309,3 +1309,17 @@ html:lang(ko) body {
 .group.anchor {
   position: relative;
 }
+
+/* a shared experiment, watched: no apparatus list to drag from */
+.app.watching {
+  grid-template-columns: 0 1fr calc(var(--p) * 136);
+}
+.top .title.static {
+  width: auto;
+  max-width: 45%;
+  flex-shrink: 1;
+  min-width: 0;
+}
+.top .viewing {
+  flex-shrink: 0;
+}
