@@ -1,9 +1,10 @@
 // Extract ASCII (+ a few symbols) bitmaps from a Galmuri BDF into a TS module for drawing text on the board.
-// usage: node scripts/bdf-glyphs.mjs <font.bdf> <out.ts> <ConstName>
+// usage: node scripts/bdf-glyphs.mjs <font.bdf> <out.ts> <ConstName> [characters]
+// With characters, only those are taken (the Korean letters of the apparatus names, for name tags).
 import { readFileSync, writeFileSync } from 'node:fs';
-const [, , src, out, name] = process.argv;
+const [, , src, out, name, only] = process.argv;
 const text = readFileSync(src, 'utf8');
-const want = new Set([...Array.from({ length: 95 }, (_, i) => 32 + i), 0xb0, 0xb5]);
+const want = only ? new Set([...only].map((c) => c.codePointAt(0))) : new Set([...Array.from({ length: 95 }, (_, i) => 32 + i), 0xb0, 0xb5]);
 const glyphs = {};
 let ascent = 0;
 let descent = 0;

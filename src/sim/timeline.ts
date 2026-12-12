@@ -24,6 +24,8 @@ export interface Experiment {
   reactions?: CustomReaction[];
   /** Substances the user defined, usable as reagents and in reactions. */
   substances?: CustomSubstance[];
+  /** Objects whose names show on the bench, by id. */
+  nameTags?: number[];
 }
 
 export const newExperiment = (): Experiment => ({

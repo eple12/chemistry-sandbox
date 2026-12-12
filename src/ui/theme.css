@@ -655,7 +655,6 @@ input {
 }
 .clock {
   flex: none;
-  min-width: calc(var(--p) * 34);
   text-align: right;
   white-space: nowrap;
 }
@@ -1804,4 +1803,17 @@ html:lang(ko) body {
 .app.busy .top .group,
 .app.busy .srow:first-child {
   pointer-events: none;
+}
+
+/* digits in cells of one width */
+.num-cells {
+  white-space: pre;
+}
+.num-cells > .cell1 {
+  display: inline-block;
+  text-align: center;
+}
+
+.chip.nametag {
+  margin-left: auto;
 }

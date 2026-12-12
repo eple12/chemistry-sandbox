@@ -4,6 +4,7 @@ import { t as tr } from '../i18n';
 import { SPEEDS, store, useStore } from '../model/store';
 import { NumField } from './Inspector';
 import { clock, IconButton } from './parts';
+import { cellsWidth, Num } from './Num';
 
 function SceneTab({ i, name, on }: { i: number; name: string; on: boolean }) {
   const [edit, setEdit] = useState(false);
@@ -301,7 +302,10 @@ export function SceneBar() {
           </div>
         )}
         <Scrubber />
-        <span className="clock">{fmt(t)}</span>
+        {/* as wide as the scene's last moment, so the timeline beside it keeps its length */}
+        <span className="clock" style={{ width: `calc(var(--p) * ${cellsWidth(fmt(scene.length))})` }}>
+          <Num text={fmt(t)} />
+        </span>
         {viewing ? <span className="val">{scene.length}</span> : <NumField value={scene.length} onCommit={(v) => store.updateScene(si, { length: Math.max(1, Math.min(3600, Math.round(v))) })} />}
         <span className="unit">s</span>
       </div>

@@ -131,5 +131,6 @@ export function checkExperiment(x: unknown): Experiment | null {
     nextId: Math.max(maxId + 1, ref(x.nextId) ? (x.nextId as number) : 0),
     ...(reactions.length ? { reactions } : {}),
     ...(substances.length ? { substances } : {}),
+    ...(Array.isArray(x.nameTags) && x.nameTags.length ? { nameTags: [...new Set(x.nameTags.filter(ref))].slice(0, 500) as number[] } : {}),
   };
 }

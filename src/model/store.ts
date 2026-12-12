@@ -196,6 +196,15 @@ class Store {
     setTimeout(this.crunch, 0);
   };
 
+  /** Show or hide an object's name on the bench. Undoable like any change. */
+  toggleNameTag(id: number) {
+    const { exp } = this.state;
+    const cur = exp.nameTags ?? [];
+    const next = cur.includes(id) ? cur.filter((i) => i !== id) : [...cur, id];
+    const { nameTags: _, ...rest } = exp;
+    this.commit(next.length ? { ...rest, nameTags: next } : rest);
+  }
+
   // ---- history ----
 
   commit(exp: Experiment, extra: Partial<State> = {}) {

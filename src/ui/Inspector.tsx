@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { SheetClose } from './Compact';
 import { useSheet } from './layout';
+import { Num } from './Num';
 import { brimML } from '../apparatus/geometry';
 import { KIND, variantOf } from '../apparatus/registry';
 import { COMPONENTS, PHASES } from '../chem/data';
@@ -60,7 +61,9 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 
 const Val = ({ v, unit }: { v: string; unit?: string }) => (
   <>
-    <span className="val">{v}</span>
+    <span className="val">
+      <Num text={v} />
+    </span>
     {unit && <span className="unit">{unit}</span>}
   </>
 );
@@ -213,6 +216,7 @@ function Single({ w, o, exp }: { w: World; o: Obj; exp: Experiment }) {
       <div className="row strong">
         <span>{labelOf(exp, o.id)}</span>
         {size && <span className="dim">{size}</span>}
+        <NameTagToggle id={o.id} exp={exp} />
       </div>
       {host && (
         <Row label={t('On')}>
@@ -473,5 +477,17 @@ export function Inspector() {
         )}
       </div>
     </aside>
+  );
+}
+
+/** Whether this object's name shows on the bench beside it. */
+function NameTagToggle({ id, exp }: { id: number; exp: Experiment }) {
+  const viewing = useStore((s) => !!s.viewer);
+  const on = !!exp.nameTags?.includes(id);
+  if (viewing) return null;
+  return (
+    <button className={'chip nametag' + (on ? ' on' : '')} onClick={() => store.toggleNameTag(id)}>
+      {t('Name on bench')}
+    </button>
   );
 }

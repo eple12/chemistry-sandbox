@@ -1,6 +1,8 @@
 // Board frame: paper, dot grid, shadows, apparatus back to front, outlines, rings, tubes, readouts.
 import { word } from '../art/color';
-import { ACCENT, BOARD_BG, GLASS, GRID_DOT, HOUSING, PANEL, SHADOW, WARN } from '../art/palette';
+import { ACCENT, BOARD_BG, GLASS, GRID_DOT, HOUSING, PANEL, SHADOW, UI, WARN } from '../art/palette';
+import { drawNameTag } from '../art/text';
+import { labelOf } from '../model/labels';
 import { Raster, hull, type Pt } from '../art/raster';
 import { bounds, footprint, heightMM, rotateOffset, slotOf, type Footprint } from '../apparatus/geometry';
 import { KIND } from '../apparatus/registry';
@@ -266,6 +268,8 @@ export function renderBoard(r: Raster, s: State, w: World) {
   const order = new Map<number, number>();
   const inkOf = new Map<number, number>();
   const drawn = new Map<number, Drawn>();
+  /** Where each object stands, on screen: name tags hang there. */
+  const bases = new Map<number, Pt>();
   frame.boxes.clear();
   frame.mouths.clear();
   let n = 0;
@@ -283,6 +287,7 @@ export function renderBoard(r: Raster, s: State, w: World) {
       drawCylinder(r, sx, sy, 5, 3, PANEL, it.d.id);
       const at = drawProbe(r, it.d.kind, [sx, sy - 34], [sx, sy - 1], 0, it.d.id);
       frame.boxes.set(it.d.id, { x0: sx - 6, y0: at[1], x1: sx + 6, y1: sy + 3 });
+      bases.set(it.d.id, [sx, sy]);
       return;
     }
     order.set(it.d.id, n++);
@@ -291,6 +296,7 @@ export function renderBoard(r: Raster, s: State, w: World) {
     drawn.set(it.d.id, dr);
     if (dr.mouth) frame.mouths.set(it.d.id, dr.mouth);
     frame.boxes.set(it.d.id, boxOf(it.f, it.d.x, it.d.y, it.d.zmm * Z_PER_MM, (it.d.zmm + it.hmm) * Z_PER_MM));
+    bases.set(it.d.id, project(it.d.x, it.d.y, it.d.zmm * Z_PER_MM));
     // things standing on it come right after, back to front
     for (const k of sortItems(it.kids)) visit(k);
     dr.over?.(it.kids.map((k) => k.d));
@@ -345,6 +351,15 @@ export function renderBoard(r: Raster, s: State, w: World) {
     else if (role === 'condenser' && o.flow > 0) tag(r, dr.tagAt, (o.flow * 60).toFixed(1) + ' mL/min');
     else if (o.kind === 'cylinder' && o.mix && liquidML(o.mix) > 0.2) tag(r, dr.tagAt, liquidML(o.mix).toFixed(1) + ' mL');
   }
+  // names the user chose to show, under each object
+  for (const id of s.exp.nameTags ?? []) {
+    const b = frame.boxes.get(id);
+    const at = bases.get(id);
+    if (!b || !at || !w.objs[id]) continue;
+    // just in front of where it stands; a long thing gets it over its front face, not far off its corner
+    drawNameTag(r, at[0], Math.min(b.y1, at[1] + 10) + 3, labelOf(s.exp, id), UI.text, UI.panelHi, UI.line);
+  }
+
   // several probes in one vessel: stack their tags instead of overlapping them
   const perHost = new Map<number, number>();
   for (const p of probeTag) {
