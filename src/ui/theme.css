@@ -882,6 +882,17 @@ input {
 .splash .appname {
   font-size: calc(var(--p) * 30);
   line-height: calc(var(--p) * 36);
+  text-align: center;
+  white-space: nowrap;
+}
+/* a phone: the name on one line, centred under a smaller mark */
+[data-layout='narrow'] .splash .appname {
+  font-size: calc(var(--p) * 20);
+  line-height: calc(var(--p) * 24);
+}
+[data-layout='narrow'] .splash .logo.big {
+  width: calc(var(--p) * 24 * 4);
+  height: calc(var(--p) * 26 * 4);
 }
 .splash .load {
   width: calc(var(--p) * 120);
