@@ -654,8 +654,17 @@ input {
   background: var(--c-text);
 }
 .clock {
-  width: calc(var(--p) * 34);
+  flex: none;
+  min-width: calc(var(--p) * 34);
   text-align: right;
+  white-space: nowrap;
+}
+.srow.play > .unit,
+.srow.play > .val,
+.srow.play > .num,
+.srow.play > .chip {
+  flex: none;
+  white-space: nowrap;
 }
 
 .body > *,
