@@ -2,7 +2,7 @@
 // and the hint while a tapped item waits to be placed.
 import { t } from '../i18n';
 import { deleteSelection, duplicateSelection, rotateSelection } from '../model/actions';
-import { store, useStore } from '../model/store';
+import { store, useBusy, useStore } from '../model/store';
 import { setSheet, useLayout, useSheet, type Sheet } from './layout';
 import { IconButton } from './parts';
 import { frame } from '../board/render';
@@ -92,4 +92,21 @@ export function SheetClose() {
   const layout = useLayout();
   if (layout === 'wide') return null;
   return <IconButton icon="close" tip={t('Close')} onClick={() => setSheet(null)} />;
+}
+
+/** A long replay: the bench greys over, with how far along it is. */
+export function Computing() {
+  const busy = useBusy();
+  if (!busy?.shown) return null;
+  return (
+    <div className="computing">
+      <div className="cbox">
+        <span>{t('Working it out')}</span>
+        <div className="cbar">
+          <div style={{ width: `${Math.round(busy.done * 100)}%` }} />
+          <i />
+        </div>
+      </div>
+    </div>
+  );
 }

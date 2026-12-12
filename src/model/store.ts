@@ -3,8 +3,8 @@ import { library } from './library';
 import { t } from '../i18n';
 import { useSyncExternalStore } from 'react';
 import { KIND, KINDS } from '../apparatus/registry';
-import { newExperiment, snapT, timeline, type Experiment, type Scene } from '../sim/timeline';
-import type { OpBody, World } from '../sim/world';
+import { atBy, newExperiment, snapT, timeline, type Experiment, type Scene } from '../sim/timeline';
+import { emptyWorld, type OpBody, type World } from '../sim/world';
 import { project } from '../board/iso';
 import { A_PER_MM, heightMM, radiusMM, Z_PER_MM } from '../apparatus/geometry';
 
@@ -64,6 +64,8 @@ export interface State {
   future: Snapshot[];
   scene: number;
   playhead: number;
+  /** Counts finished long replays, so the bench redraws. */
+  computed: number;
   playing: boolean;
   speed: number;
   selection: readonly number[];
@@ -104,6 +106,28 @@ const HISTORY = 200;
 
 type Listener = () => void;
 
+/** A replay this long finishes before the frame is drawn; a longer one runs in slices behind a cover. */
+const SYNC_MS = 40;
+const SLICE_MS = 24;
+/** The cover shows only for work that lasts longer than this, so short waits do not flash. */
+const COVER_AFTER_MS = 150;
+
+/** The long replay in progress, if any: how far along it is, 0 to 1. */
+type Busy = { shown: boolean; done: number } | null;
+let busyNow: Busy = null;
+const busySubs = new Set<() => void>();
+const setBusy = (b: Busy) => {
+  busyNow = b;
+  busySubs.forEach((f) => f());
+};
+export const isBusy = () => busyNow !== null;
+export const useBusy = () =>
+  useSyncExternalStore(
+    (f) => (busySubs.add(f), () => busySubs.delete(f)),
+    () => busyNow,
+  );
+const BLANK = emptyWorld();
+
 class Store {
   state: State;
   private listeners = new Set<Listener>();
@@ -128,16 +152,44 @@ class Store {
     for (const l of this.listeners) l();
   }
 
-  /** The bench at the playhead. */
+  /** The bench at the playhead. A long replay goes on in slices; until it is done this is the last bench shown. */
   world(): World {
     const { exp, scene, playhead } = this.state;
     const k = this.worldKey;
-    if (!k || k.exp !== exp || k.scene !== scene || k.t !== playhead || !this.worldVal) {
-      this.worldVal = timeline.at(exp, scene, playhead);
+    if (k && k.exp === exp && k.scene === scene && k.t === playhead && this.worldVal) return this.worldVal;
+    if (this.crunching) return this.worldVal ?? BLANK;
+    const w = atBy(timeline, exp, scene, playhead, performance.now() + SYNC_MS);
+    if (w) {
+      this.worldVal = w;
       this.worldKey = { exp, scene, t: playhead };
+      return w;
     }
-    return this.worldVal;
+    this.crunching = { since: performance.now(), total: 0 };
+    setTimeout(this.crunch, 0);
+    return this.worldVal ?? BLANK;
   }
+
+  private crunching: { since: number; total: number } | null = null;
+
+  private crunch = () => {
+    const c = this.crunching;
+    if (!c) return;
+    const { exp, scene, playhead } = this.state;
+    const w = atBy(timeline, exp, scene, playhead, performance.now() + SLICE_MS);
+    if (w) {
+      this.worldVal = w;
+      this.worldKey = { exp, scene, t: playhead };
+      this.crunching = null;
+      setBusy(null);
+      // everything that shows the bench draws again
+      this.set({ computed: this.state.computed + 1 });
+      return;
+    }
+    const left = timeline.pending(exp, scene, playhead);
+    c.total = Math.max(c.total, left);
+    if (performance.now() - c.since > COVER_AFTER_MS) setBusy({ shown: true, done: c.total ? 1 - left / c.total : 0 });
+    setTimeout(this.crunch, 0);
+  };
 
   // ---- history ----
 
@@ -374,6 +426,7 @@ export const store = new Store({
   future: [],
   scene: 0,
   playhead: 0,
+  computed: 0,
   playing: false,
   speed: 1,
   selection: [],
@@ -407,6 +460,7 @@ export function useWorld(): World {
   useStore((s) => s.exp);
   useStore((s) => s.scene);
   useStore((s) => s.playhead);
+  useStore((s) => s.computed);
   return store.world();
 }
 

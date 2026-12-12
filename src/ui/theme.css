@@ -1743,3 +1743,65 @@ html:lang(ko) body {
     transform: none;
   }
 }
+
+/* a long replay: the bench greys over; the panels wait too */
+.computing {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  background: rgba(60, 58, 70, 0.16);
+  cursor: progress;
+  animation: cover-in 120ms steps(3);
+}
+@keyframes cover-in {
+  from {
+    opacity: 0;
+  }
+}
+.cbox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--p) * 4);
+  padding: calc(var(--p) * 5) calc(var(--p) * 8) calc(var(--p) * 7);
+  background: var(--c-panelHi);
+  border: var(--p) solid var(--c-line);
+  box-shadow: calc(var(--p) * 2) calc(var(--p) * 2) 0 var(--c-lineSoft);
+}
+.cbar {
+  position: relative;
+  width: calc(var(--p) * 72);
+  height: calc(var(--p) * 4);
+  background: var(--c-lineSoft);
+  overflow: hidden;
+}
+.cbar > div {
+  height: 100%;
+  background: var(--c-accent);
+}
+/* a block that runs along the bar so it moves even before progress shows */
+.cbar > i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--p) * 8);
+  height: 100%;
+  background: var(--c-panelHi);
+  opacity: 0.6;
+  animation: cbar-run 900ms steps(10) infinite;
+}
+@keyframes cbar-run {
+  from {
+    transform: translateX(calc(var(--p) * -8));
+  }
+  to {
+    transform: translateX(calc(var(--p) * 72));
+  }
+}
+.app.busy .panel,
+.app.busy .top .group,
+.app.busy .srow:first-child {
+  pointer-events: none;
+}

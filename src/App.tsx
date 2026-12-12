@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { Dock, PlaceHint, SelBar } from './ui/Compact';
+import { Computing, Dock, PlaceHint, SelBar } from './ui/Compact';
 import { useLayout } from './ui/layout';
 import { FullText } from './ui/FullText';
 import { FullscreenButton } from './ui/parts';
@@ -7,7 +7,7 @@ import { getLang, subscribeLang, t } from './i18n';
 import { Board, keys } from './board/Board';
 import { CM_PER_TILE } from './board/iso';
 import { deleteSelection, duplicateSelection, moveSelection, rotateSelection } from './model/actions';
-import { store, useStore, useWorld } from './model/store';
+import { store, useStore, useWorld, isBusy, useBusy } from './model/store';
 import { Inspector } from './ui/Inspector';
 import { Library } from './ui/Library';
 import { Popover } from './ui/Popover';
@@ -74,6 +74,8 @@ function useKeys() {
     const down = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || store.get().editor || store.get().subsEditor || store.get().screen !== 'editor') return;
+      // the bench is still being worked out: what a key would act on is not there yet
+      if (isBusy()) return;
       const mod = e.ctrlKey || e.metaKey;
       const k = e.key;
       const w = store.world();
@@ -130,13 +132,15 @@ function Editor() {
   useKeys();
   const viewing = useStore((s) => !!s.viewer);
   const layout = useLayout();
+  const busy = !!useBusy()?.shown;
   return (
-    <div className={'app' + (viewing ? ' watching' : '')}>
+    <div className={'app' + (viewing ? ' watching' : '') + (busy ? ' busy' : '')}>
       <TopBar />
       {!viewing && <Library />}
       <Board>
         <PlaceHint />
         <SelBar />
+        <Computing />
       </Board>
       <Inspector />
       <SceneBar />

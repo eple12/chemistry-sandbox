@@ -69,8 +69,13 @@ function firstChange(a: Op[], b: Op[]): number {
   return Infinity;
 }
 
+/** Thrown when a deadline passes mid-replay; the work so far stays in the cache. */
+const LATER = Symbol('later');
+
 export class Timeline {
   private caches: SceneCache[] = [];
+  /** Set while a call may stop early: ms from performance.now(). */
+  private deadline = Infinity;
 
   private cacheFor(exp: Experiment, i: number): SceneCache {
     applySubstances(exp.substances);
@@ -107,6 +112,36 @@ export class Timeline {
     return c.end;
   }
 
+  by<T>(deadline: number, f: () => T): T | null {
+    this.deadline = deadline;
+    try {
+      return f();
+    } catch (e) {
+      if (e === LATER) return null;
+      throw e;
+    } finally {
+      this.deadline = Infinity;
+    }
+  }
+
+  /** Ticks still to replay to reach time t of scene i, roughly: how much work at() has ahead. */
+  pending(exp: Experiment, i: number, t: number): number {
+    let n = 0;
+    for (let j = 0; j <= i; j++) {
+      const sc = exp.scenes[j];
+      const c = this.caches[j];
+      const K = j < i ? tick(sc.length) : Math.max(0, Math.min(tick(sc.length), tick(t)));
+      if (j < i && c && c.scene === sc && c.end) continue;
+      let k = 0;
+      if (c && c.scene === sc) {
+        k = Math.min(c.cps.length - 1, Math.floor(K / CP_TICKS)) * CP_TICKS;
+        if (c.cursor && c.cursor.k <= K && c.cursor.k >= k) k = c.cursor.k;
+      }
+      n += K - k;
+    }
+    return n;
+  }
+
   /** The world at time t of scene i. Returned worlds must not be mutated. */
   at(exp: Experiment, i: number, t: number): World {
     const c = this.cacheFor(exp, i);
@@ -122,7 +157,14 @@ export class Timeline {
       w = cloneWorld(c.cps[cpIdx]);
       k = cpIdx * CP_TICKS;
     }
+    const from = k;
     while (k < K) {
+      // each call moves on at least a little, so slices always get somewhere
+      if (k - from >= 32 && (k & 31) === 0 && performance.now() > this.deadline) {
+        // out of time: keep the place, carry on next call
+        c.cursor = { w, k };
+        throw LATER;
+      }
       stepWorld(w, DT, exp.reactions);
       k++;
       w.t = k * DT;
@@ -133,6 +175,11 @@ export class Timeline {
     // hand out a copy so the cursor can keep stepping
     return snapshot(c, w, k);
   }
+}
+
+/** Like at(), but gives up at the deadline and returns null; the next call carries on from there. */
+export function atBy(tl: Timeline, exp: Experiment, i: number, t: number, deadline: number): World | null {
+  return tl.by(deadline, () => tl.at(exp, i, t));
 }
 
 const shown = new WeakMap<World, { k: number; copy: World }>();
