@@ -226,6 +226,15 @@ class Store {
     this.commit(next.length ? { ...rest, nameTags: next } : rest);
   }
 
+  /** Show or hide what a vessel holds beside it on the bench. Undoable like any change. */
+  toggleContentTag(id: number) {
+    const { exp } = this.state;
+    const cur = exp.contentTags ?? [];
+    const next = cur.includes(id) ? cur.filter((i) => i !== id) : [...cur, id];
+    const { contentTags: _, ...rest } = exp;
+    this.commit(next.length ? { ...rest, contentTags: next } : rest);
+  }
+
   // ---- history ----
 
   commit(exp: Experiment, extra: Partial<State> = {}) {

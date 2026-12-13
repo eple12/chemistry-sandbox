@@ -2141,7 +2141,39 @@ html:lang(ko) body {
 /* flips a number's sign: phone number keypads often have no minus */
 .tbtn.sign {
   flex-shrink: 0;
+  /* level with the field beside it */
+  align-self: center;
+  margin-top: 0;
+  height: calc(var(--p) * 15);
+  line-height: 1;
   min-width: calc(var(--p) * 13);
   padding: 0 calc(var(--p) * 2);
   text-align: center;
+}
+
+/* the scene's steps under an object's properties */
+.panel.right > .body.list {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.pane2 {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  min-height: 0;
+  border-top: var(--p) solid var(--c-line);
+}
+.pane2.open {
+  flex: 1 1 0;
+  max-height: 50%;
+}
+.pane2 > .body.list {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.head.fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
 }

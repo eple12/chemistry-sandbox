@@ -157,6 +157,7 @@ export function checkExperiment(x: unknown): Experiment | null {
     ...(substances.length ? { substances } : {}),
     ...namesOf(x.names),
     ...(Array.isArray(x.nameTags) && x.nameTags.length ? { nameTags: [...new Set(x.nameTags.filter(ref))].slice(0, 500) as number[] } : {}),
+    ...(Array.isArray(x.contentTags) && x.contentTags.length ? { contentTags: [...new Set(x.contentTags.filter(ref))].slice(0, 500) as number[] } : {}),
     ...(ref(x.tour) ? { tour: x.tour as number } : {}),
   };
 }

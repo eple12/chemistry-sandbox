@@ -1,7 +1,8 @@
 // Board frame: paper, dot grid, shadows, apparatus back to front, outlines, rings, tubes, readouts.
 import { word } from '../art/color';
 import { ACCENT, BOARD_BG, GLASS, GRID_DOT, HOUSING, PANEL, SHADOW, UI, WARN } from '../art/palette';
-import { drawNameTag } from '../art/text';
+import { drawNameTag, textWidth } from '../art/text';
+import { contentLines } from '../model/contentLines';
 import { labelOf } from '../model/labels';
 import { Raster, hull, type Pt } from '../art/raster';
 import { bounds, footprint, drawnMM, heightMM, rotateOffset, slotOf, type Footprint } from '../apparatus/geometry';
@@ -358,6 +359,16 @@ export function renderBoard(r: Raster, s: State, w: World) {
     if (!b || !at || !w.objs[id]) continue;
     // just in front of where it stands; a long thing gets it over its front face, not far off its corner
     drawNameTag(r, at[0], Math.min(b.y1, at[1] + 10) + 3, labelOf(s.exp, id), UI.text, UI.panelHi, UI.line);
+  }
+
+  // what a vessel holds, listed to its right, for the vessels the user chose
+  for (const id of s.exp.contentTags ?? []) {
+    const b = frame.boxes.get(id);
+    const o = w.objs[id];
+    if (!b || !o?.mix) continue;
+    const lines = contentLines(o.mix);
+    // left edges in line
+    lines.forEach((l, i) => drawNameTag(r, b.x1 + 4 + (textWidth(l) + 4) / 2, b.y0 + 4 + i * 11, l, UI.text, UI.panelHi, UI.line));
   }
 
   // several probes in one vessel: stack their tags instead of overlapping them

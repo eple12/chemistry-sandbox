@@ -62,6 +62,8 @@ export interface Experiment {
   substances?: CustomSubstance[];
   /** Objects whose names show on the bench, by id. */
   nameTags?: number[];
+  /** Vessels whose contents show beside them on the bench. */
+  contentTags?: number[];
   /** Names the user gave objects, by id; the rest go by kind and number. */
   names?: Record<string, string>;
   /** Steps with an id from here on are the user's own: the tutorial's tasks count only those. */

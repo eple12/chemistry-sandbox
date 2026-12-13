@@ -262,6 +262,7 @@ function Single({ w, o, exp }: { w: World; o: Obj; exp: Experiment }) {
       <div className="row">
         {size && <span className="dim">{size}</span>}
         <NameTagToggle id={o.id} exp={exp} />
+        {o.mix && <ContentTagToggle id={o.id} exp={exp} />}
       </div>
       {host && (
         <Row label={t('On')}>
@@ -505,12 +506,23 @@ function Procedure({ w, exp }: { w: World; exp: Experiment }) {
   );
 }
 
+const SCENE_KEY = 'chem-sandbox:sceneUnderProps';
+
 export function Inspector() {
   const selection = useStore((s) => s.selection);
   const exp = useStore((s) => s.exp);
   const w = useWorld();
   const sel = selection.map((id) => w.objs[id]).filter(Boolean);
   const sheet = useSheet();
+  const [sceneOpen, setOpen] = useState(() => localStorage.getItem(SCENE_KEY) !== '0');
+  const setSceneOpen = (v: boolean) => {
+    setOpen(v);
+    try {
+      localStorage.setItem(SCENE_KEY, v ? '1' : '0');
+    } catch {
+      // remembered for this visit only
+    }
+  };
   return (
     <aside className={'panel right' + (sheet === 'inspector' ? ' open' : '')}>
       <div className="head">
@@ -526,7 +538,33 @@ export function Inspector() {
           <Procedure w={w} exp={exp} />
         )}
       </div>
+      {/* with something selected, the scene's steps stay below its properties; they fold away */}
+      {sel.length > 0 && (
+        <div className={'pane2' + (sceneOpen ? ' open' : '')}>
+          <div className="head fold" onClick={() => setSceneOpen(!sceneOpen)}>
+            <span>{t('Scene')}</span>
+            <IconButton icon={sceneOpen ? 'minus' : 'plus'} tip={sceneOpen ? t('Fold') : t('Show')} onClick={() => undefined} />
+          </div>
+          {sceneOpen && (
+            <div className="body list">
+              <Procedure w={w} exp={exp} />
+            </div>
+          )}
+        </div>
+      )}
     </aside>
+  );
+}
+
+/** Whether what this vessel holds shows on the bench beside it. */
+function ContentTagToggle({ id, exp }: { id: number; exp: Experiment }) {
+  const viewing = useStore((s) => !!s.viewer);
+  const on = !!exp.contentTags?.includes(id);
+  if (viewing) return null;
+  return (
+    <button className={'chip nametag' + (on ? ' on' : '')} onClick={() => store.toggleContentTag(id)}>
+      {t('Contents on bench')}
+    </button>
   );
 }
 
