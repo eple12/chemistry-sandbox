@@ -123,7 +123,11 @@ function Contents({ o, mix }: { o: Obj; mix: Mixture }) {
     : [];
   // hide what would show as 0.0 mg
   const phases = Object.entries(mix.phases).filter(([id, p]) => p.n * (PHASES[id]?.M ?? 0) >= 5e-5);
-  const gas = Object.entries(mix.gasTotal).filter(([, n]) => n > 1e-6);
+  const thru = mix.gasThru ?? {};
+  const gas = Object.entries(mix.gasTotal)
+    .map(([g, n]) => [g, n - (thru[g] ?? 0)] as const)
+    .filter(([, n]) => n > 1e-6);
+  const gasThru = Object.entries(thru).filter(([, n]) => n > 1e-6);
   const brim = brimML(o.kind, o.variant);
   return (
     <>
@@ -178,12 +182,20 @@ function Contents({ o, mix }: { o: Obj; mix: Mixture }) {
           </div>
         );
       })}
-      {gas.length > 0 && <div className="sub">{t('Gas released')}</div>}
-      {gas.map(([k, n]) => (
+      <GasRows title={t('Gas released')} list={gas} />
+      <GasRows title={t('Gas passed through')} list={gasThru} />
+    </>
+  );
+}
+
+function GasRows({ title, list }: { title: string; list: readonly (readonly [string, number])[] }) {
+  if (!list.length) return null;
+  return (
+    <>
+      <div className="sub">{title}</div>
+      {list.map(([k, n]) => (
         <div className="row" key={k}>
-          <span className="name">
-            {GASES[k]?.name ? <span>{GASES[k].name}</span> : <Formula text={k} />}
-          </span>
+          <span className="name">{GASES[k]?.name ? <span>{GASES[k].name}</span> : <Formula text={k} />}</span>
           <Val v={(n * MOLAR_GAS_ML).toFixed(1)} unit="mL" />
         </div>
       ))}
@@ -396,8 +408,23 @@ function GuideField({ si, note }: { si: number; note: string }) {
   useLayoutEffect(() => {
     const el = area.current;
     if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight + 2}px`;
+    const fit = () => {
+      // measured only when shown: in a closed phone sheet scrollHeight is 0
+      if (!el.clientWidth) return;
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight + 2}px`;
+    };
+    fit();
+    // a sheet that opens, or a panel that changes width, fits it again
+    let w = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth !== w) {
+        w = el.clientWidth;
+        fit();
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [draft, editing, si]);
   if (viewing) return null;
   return (

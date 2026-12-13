@@ -354,8 +354,17 @@ function absorb(m: Mixture, gasIn: Record<string, number>, gas: Record<string, n
       take = Math.max(0, Math.min(n * 0.9, room));
       if (take > 0) addComps(m, { [def.comp]: 1 }, take);
     }
-    if (n - take > 0) gas[g] = (gas[g] ?? 0) + n - take;
+    if (n - take > 0) {
+      gas[g] = (gas[g] ?? 0) + n - take;
+      passed(m, g, n - take);
+    }
   }
+}
+
+/** Gas that went through the vessel without staying, kept apart from what formed in it. */
+export function passed(m: Mixture, g: string, n: number) {
+  m.gasThru ??= {};
+  m.gasThru[g] = (m.gasThru[g] ?? 0) + n;
 }
 
 /** Saturated concentration of a dissolved gas of the user's, mol/L: less in warm water. */

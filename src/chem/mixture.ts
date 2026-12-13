@@ -29,6 +29,8 @@ export interface Mixture {
   gasRate: number;
   /** Gas given off so far, mol, by gas. */
   gasTotal: Record<string, number>;
+  /** The part of gasTotal that was bubbled in and went on through, mol, by gas. */
+  gasThru?: Record<string, number>;
   boiling: boolean;
   /** Liquid lost over the rim so far, mL. */
   spilled: number;
@@ -55,6 +57,7 @@ export const cloneMixture = (m: Mixture): Mixture => ({
   aq: { ...m.aq },
   phases: Object.fromEntries(Object.entries(m.phases).map(([k, v]) => [k, { ...v }])),
   gasTotal: { ...m.gasTotal },
+  ...(m.gasThru && { gasThru: { ...m.gasThru } }),
 });
 
 /** van 't Hoff: K at T from K at 25 °C and the reaction enthalpy (kJ/mol). */

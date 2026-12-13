@@ -586,6 +586,19 @@ input {
 .srow.play {
   height: calc(var(--p) * 22);
 }
+/* the timeline and its zoom buttons: part of the play row, or a row of its own on a phone */
+.tline {
+  display: contents;
+}
+/* fingers reach it a little above and below what is drawn */
+.touch .scrub::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--p) * -6);
+  bottom: calc(var(--p) * -6);
+}
 /* timeline: op marks on top, rail, ticks and their times below */
 .scrub {
   touch-action: none;
@@ -1774,14 +1787,34 @@ html:lang(ko) body {
   flex: 1 1 auto;
   max-width: none;
 }
-[data-layout='narrow'] .srow.play .tzoom {
-  display: none;
-}
 [data-layout='narrow'] .srow.play {
   gap: calc(var(--p) * 2);
+  /* a phone: the controls on one line, the timeline the full width under them */
+  flex-wrap: wrap;
+  height: auto;
+  row-gap: 0;
+}
+[data-layout='narrow'] .srow.play > .clock {
+  margin-left: auto;
+}
+[data-layout='narrow'] .tline {
+  display: flex;
+  align-items: center;
+  order: 10;
+  flex: 1 1 100%;
+  height: calc(var(--p) * 22);
+}
+.touch[data-layout='narrow'] .tline {
+  height: calc(var(--p) * 26);
 }
 [data-layout='narrow'] .scrub {
   margin: 0 calc(var(--p) * 2);
+}
+html[data-layout='narrow'] {
+  --scenes-h: calc(var(--p) * 70);
+}
+html.touch[data-layout='narrow'] {
+  --scenes-h: calc(var(--p) * 78);
 }
 [data-layout='narrow'] .stab {
   max-width: calc(var(--p) * 90);
@@ -2370,6 +2403,8 @@ html:lang(ko) body {
 }
 .guide-in {
   overflow: hidden;
+  /* never thinner than its two rows, whatever was measured */
+  min-height: calc(1.4em * 2 + var(--p) * 6);
 }
 
 /* folded, the scene still says which one it is */

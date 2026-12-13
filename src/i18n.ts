@@ -276,6 +276,7 @@ const KO: Record<string, string> = {
   Solvent: '용매',
   Water: '물',
   'Gas released': '발생한 기체',
+  'Gas passed through': '통과한 기체',
   Tubes: '관',
   'To {x}': '{x:로}',
   'From {x}': '{x}에서',

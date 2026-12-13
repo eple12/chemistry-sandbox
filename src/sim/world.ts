@@ -15,7 +15,7 @@ import { isContainer, KIND, variantOf } from '../apparatus/registry';
 import { GASES, MOLAR_GAS_ML } from '../chem/data';
 import { cloneMixture, emptyMixture, liquidML, massG, solidML, speciate, T0, type Mixture } from '../chem/mixture';
 import type { CustomReaction } from '../chem/custom';
-import { equilibrate, filterLiquid, mixInto, settle, stepMixture, takeLiquid } from '../chem/process';
+import { equilibrate, filterLiquid, mixInto, passed, settle, stepMixture, takeLiquid } from '../chem/process';
 import { REAGENT } from '../chem/reagents';
 import { instrumentReading } from './instruments';
 
@@ -375,7 +375,15 @@ export function stepWorld(w: World, dt = DT, reactions?: readonly CustomReaction
       const C = vesselC(o) + 1;
       o.mix.T += ((G * ((plate?.plateT ?? o.mix.T) - o.mix.T) + 0.3 * (T_ROOM - o.mix.T)) * dt) / C;
       // gas piped into an empty vessel goes on through it, or out into the room
-      if (w.gasIn[o.id]) gasOut[o.id] = w.gasIn[o.id];
+      const thru = w.gasIn[o.id];
+      if (thru) {
+        gasOut[o.id] = thru;
+        // still part of what the vessel took in: listed with its contents
+        for (const [g, n] of Object.entries(thru)) {
+          o.mix.gasTotal[g] = (o.mix.gasTotal[g] ?? 0) + n;
+          passed(o.mix, g, n);
+        }
+      }
       delete w.gasIn[o.id];
       continue;
     }

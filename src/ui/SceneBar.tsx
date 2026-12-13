@@ -35,7 +35,12 @@ function SceneTab({ i, name, on }: { i: number; name: string; on: boolean }) {
       />
     );
   return (
-    <button ref={btn} className={'stab fit' + (on ? ' on' : '')} onClick={() => store.setScene(i)} onDoubleClick={() => !store.get().viewer && setEdit(true)}>
+    <button
+      ref={btn}
+      className={'stab fit' + (on ? ' on' : '')}
+      onClick={() => store.setScene(i)}
+      onDoubleClick={() => !store.get().viewer && setEdit(true)}
+    >
       {name}
     </button>
   );
@@ -167,7 +172,13 @@ function Scrubber() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t]);
   // fingers on the track: one seeks, two pinch the window
-  const pinch = useRef<{ at: Map<number, number>; start: { d: number; v0: number; span: number; f: number; at: number } | null }>({ at: new Map(), start: null });
+  // `before`: where the playhead stood when the first finger came down, given back if a second
+  // finger follows, so a pinch never leaves the scene seeked to where it began
+  const pinch = useRef<{
+    at: Map<number, number>;
+    start: { d: number; span: number; at: number } | null;
+    before: { scene: number; playhead: number } | null;
+  }>({ at: new Map(), start: null, before: null });
   // wheel needs a non-passive listener to keep the page from scrolling
   const state = useRef({ v0, v1, span, len, zoomAt, clampWin });
   state.current = { v0, v1, span, len, zoomAt, clampWin };
@@ -198,14 +209,15 @@ function Scrubber() {
   };
   const pct = (x: number) => `${((x - v0) / span) * 100}%`;
   const inView = (x: number) => x >= v0 - 1e-9 && x <= v1 + 1e-9;
-  const times = [...new Set(whole ? exp.scenes.flatMap((sc, i) => sc.ops.map((o) => starts[i] + o.t)) : scene.ops.map((o) => o.t))].filter(inView);
+  const times = [...new Set(whole ? exp.scenes.flatMap((sc, i) => sc.ops.map((o) => starts[i] + o.t)) : scene.ops.map((o) => o.t))].filter(
+    inView,
+  );
   // where one scene gives way to the next
   const bounds = whole ? starts.slice(1, -1).filter(inView) : [];
   // pick the finest step whose labels still fit side by side
   const p = uiPx();
   const perSec = width / Math.max(span, 1e-9);
-  const [step, minor] =
-    TICKS.find(([st]) => st * perSec >= (tickLabel(v1, st).length * 5 + 10) * p) ?? TICKS[TICKS.length - 1];
+  const [step, minor] = TICKS.find(([st]) => st * perSec >= (tickLabel(v1, st).length * 5 + 10) * p) ?? TICKS[TICKS.length - 1];
   const majors: number[] = [];
   for (let k = Math.ceil(v0 / step - 1e-9); k * step <= v1 + 1e-9 && majors.length < 60; k++) majors.push(k * step);
   const minors: number[] = [];
@@ -222,8 +234,14 @@ function Scrubber() {
   };
 
   return (
-    <>
-      <IconButton className="tzoom" icon="zoomOut" tip={tr('Zoom timeline out')} disabled={!win} onClick={() => zoomAt(Math.min(Math.max(t, v0), v1), 2)} />
+    <div className="tline">
+      <IconButton
+        className="tzoom"
+        icon="zoomOut"
+        tip={tr('Zoom timeline out')}
+        disabled={!win}
+        onClick={() => zoomAt(Math.min(Math.max(t, v0), v1), 2)}
+      />
       <div
         className="scrub"
         ref={track}
@@ -236,14 +254,20 @@ function Scrubber() {
           const p = pinch.current;
           p.at.set(e.pointerId, e.clientX);
           if (p.at.size === 2) {
-            // a second finger: pinch to zoom, starting from this window, about the point between them
+            // a second finger: the first one's seek is undone, and the two hold the moment between
+            // them: spreading zooms, moving together scrolls
+            if (p.before) store.set(p.before);
             const [a, b] = [...p.at.values()];
             const r = track.current!.getBoundingClientRect();
             const f = ((a + b) / 2 - r.left) / r.width;
-            p.start = { d: Math.max(8, Math.abs(a - b)), v0, span, f, at: v0 + f * span };
+            p.start = { d: Math.max(8, Math.abs(a - b)), span, at: v0 + f * span };
             return;
           }
-          if (p.at.size === 1) seekAt(e.clientX);
+          if (p.at.size === 1) {
+            const s = store.get();
+            p.before = { scene: s.scene, playhead: s.playhead };
+            seekAt(e.clientX);
+          }
         }}
         onPointerMove={(e) => {
           const p = pinch.current;
@@ -253,7 +277,9 @@ function Scrubber() {
             const k = p.start.d / Math.max(8, Math.abs(a - b));
             if (k < 1) did('tlzoom');
             const w = p.start.span * k;
-            setWin(clampWin(p.start.at - p.start.f * w, p.start.at - p.start.f * w + w));
+            const r = track.current!.getBoundingClientRect();
+            const f = ((a + b) / 2 - r.left) / r.width;
+            setWin(clampWin(p.start.at - f * w, p.start.at - f * w + w));
             return;
           }
           if (!p.start && e.buttons & 1) seekAt(e.clientX);
@@ -262,12 +288,18 @@ function Scrubber() {
           const p = pinch.current;
           p.at.delete(e.pointerId);
           // stay out of seeking until every finger is up
-          if (!p.at.size) p.start = null;
+          if (!p.at.size) {
+            p.start = null;
+            p.before = null;
+          }
         }}
         onPointerCancel={(e) => {
           const p = pinch.current;
           p.at.delete(e.pointerId);
-          if (!p.at.size) p.start = null;
+          if (!p.at.size) {
+            p.start = null;
+            p.before = null;
+          }
         }}
       >
         <div className="rail" />
@@ -313,8 +345,14 @@ function Scrubber() {
           />
         )}
       </div>
-      <IconButton className="tzoom" icon="zoomIn" tip={tr('Zoom timeline in')} disabled={span <= MIN_SPAN + 1e-9} onClick={() => zoomAt(Math.min(Math.max(t, v0), v1), 0.5)} />
-    </>
+      <IconButton
+        className="tzoom"
+        icon="zoomIn"
+        tip={tr('Zoom timeline in')}
+        disabled={span <= MIN_SPAN + 1e-9}
+        onClick={() => zoomAt(Math.min(Math.max(t, v0), v1), 0.5)}
+      />
+    </div>
   );
 }
 
@@ -407,7 +445,11 @@ export function SceneBar() {
         )}
       </div>
       <div className="srow play">
-        <IconButton icon="start" tip={tr('To start')} onClick={() => store.set(whole ? { scene: 0, playhead: 0, playing: false } : { playhead: 0, playing: false })} />
+        <IconButton
+          icon="start"
+          tip={tr('To start')}
+          onClick={() => store.set(whole ? { scene: 0, playhead: 0, playing: false } : { playhead: 0, playing: false })}
+        />
         <IconButton
           icon={playing ? 'pause' : 'play'}
           tip={playing ? tr('Pause') : tr('Play')}
@@ -441,7 +483,14 @@ export function SceneBar() {
           <span className="val total">{tickLabel(total, 1)}</span>
         ) : (
           <>
-            {viewing ? <span className="val">{scene.length}</span> : <NumField value={scene.length} onCommit={(v) => store.updateScene(si, { length: Math.max(1, Math.min(3600, Math.round(v))) })} />}
+            {viewing ? (
+              <span className="val">{scene.length}</span>
+            ) : (
+              <NumField
+                value={scene.length}
+                onCommit={(v) => store.updateScene(si, { length: Math.max(1, Math.min(3600, Math.round(v))) })}
+              />
+            )}
             <span className="unit">s</span>
           </>
         )}
