@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Computing, Dock, PlaceHint, SelBar } from './ui/Compact';
 import { useLayout } from './ui/layout';
 import { FullText } from './ui/FullText';
+import { HandlePicker } from './ui/Handle';
 import { FullscreenButton } from './ui/parts';
 import { getLang, subscribeLang, t } from './i18n';
 import { Board, keys } from './board/Board';
@@ -177,6 +178,7 @@ export function App() {
       {screen === 'menu' ? <Menu key={lang} /> : <Editor key={lang} />}
       {splash && <Splash onDone={done} />}
       <FullText />
+      <HandlePicker />
     </>
   );
 }

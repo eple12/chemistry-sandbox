@@ -3,8 +3,11 @@ rules_version = '2';
 // users/{uid}/...   a signed-in user's own library: only they can read or write it.
 // shares/{id}       public share links: anyone with the id can open one (no listing),
 //                   only the signed-in owner can make, change or take one down.
-// people/{uid}      who has signed in (name), so ranks can be given; each writes their own,
-//                   only ADMIN and the CREATOR can list them.
+// people/{uid}      who has signed in (name, and the ID they chose), so ranks can be given;
+//                   each writes their own, only ADMIN and the CREATOR can list them.
+//                   The ID is chosen once and never changes.
+// handles/{id}      IDs taken, to the account that took them: one account per ID, one ID per
+//                   account. Anyone can look one up (is it free?), nobody can list them.
 // ranks/{uid}       ADMIN or VERIFIED. Anyone can read them (badges). The CREATOR and ADMINs give
 //                   and take them. The CREATOR is this one account and is not stored here.
 // gallery/{id}      public experiments: anyone can see them. VERIFIED, ADMIN and the CREATOR post;
@@ -41,14 +44,42 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.owner == request.auth.uid;
     }
 
+    function handleOk(h) { return h is string && h.matches('^[a-z0-9_]{3,20}$'); }
+    // an ID set in this write must be one this account takes in the same write
+    function claims(h) {
+      return getAfter(/databases/$(database)/documents/handles/$(h)).data.uid == request.auth.uid;
+    }
+
     match /people/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid || admin());
       allow list: if admin();
-      allow create, update: if signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['name', 'seen'])
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'seen', 'handle'])
         && request.resource.data.name is string
-        && request.resource.data.name.size() <= 80;
+        && request.resource.data.name.size() <= 80
+        && (!('handle' in request.resource.data) || (handleOk(request.resource.data.handle) && claims(request.resource.data.handle)));
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'seen', 'handle'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 80
+        && (('handle' in resource.data)
+              ? request.resource.data.handle == resource.data.handle
+              : (!('handle' in request.resource.data)
+                  || (handleOk(request.resource.data.handle) && claims(request.resource.data.handle))));
       allow delete: if false;
+    }
+
+    match /handles/{h} {
+      allow get: if true;
+      allow list: if false;
+      // taken together with setting it on people/{uid}, which can happen only once
+      allow create: if signedIn() && handleOk(h)
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/people/$(request.auth.uid)).data.handle == h
+        && (!exists(/databases/$(database)/documents/people/$(request.auth.uid))
+            || !('handle' in get(/databases/$(database)/documents/people/$(request.auth.uid)).data));
+      allow update, delete: if false;
     }
 
     match /ranks/{uid} {
@@ -61,6 +92,12 @@ service cloud.firestore {
       allow delete: if admin();
     }
 
+    // a post shows its poster's ID: it has to be theirs
+    function postHandleOk() {
+      return !('handle' in request.resource.data)
+        || request.resource.data.handle == get(/databases/$(database)/documents/people/$(request.auth.uid)).data.handle;
+    }
+
     match /gallery/{id} {
       allow read: if true;
       allow create: if poster()
@@ -69,14 +106,16 @@ service cloud.firestore {
         && request.resource.data.data.size() < 900000
         && request.resource.data.title is string
         && request.resource.data.title.size() <= 120
-        && !request.resource.data.keys().hasAny(['pinned', 'folder']);
+        && !request.resource.data.keys().hasAny(['pinned', 'folder'])
+        && postHandleOk();
       // the poster brings their post up to date; where it is filed and pinned stays as it was
       allow update: if (poster()
         && resource.data.owner == request.auth.uid
         && request.resource.data.owner == request.auth.uid
         && request.resource.data.data is string
         && request.resource.data.data.size() < 900000
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['pinned', 'folder']))
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['pinned', 'folder'])
+        && postHandleOk())
         // ADMIN and the CREATOR pin and file any post, and change nothing else
         || (admin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinned', 'folder'])

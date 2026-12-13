@@ -27,9 +27,13 @@ export interface CloudState {
   failed: boolean;
   /** The signed-in account's rank, live. */
   rank: Rank | null;
+  /** The ID this account chose (without '@'), once known; null when it has none yet. */
+  handle: string | null;
+  /** The ID has been looked up. */
+  handleKnown: boolean;
 }
 
-let state: CloudState = { on: !!firebaseConfig, user: null, checking: false, busy: false, failed: false, rank: null };
+let state: CloudState = { on: !!firebaseConfig, user: null, checking: false, busy: false, failed: false, rank: null, handle: null, handleKnown: false };
 const listeners = new Set<() => void>();
 const set = (p: Partial<CloudState>) => {
   state = { ...state, ...p };
@@ -128,8 +132,15 @@ async function flush() {
 let stopRank: (() => void) | null = null;
 async function watchRank(user: CloudUser) {
   const { fs, db } = await firebase();
-  // listed so a rank can be given to them
-  fs.setDoc(fs.doc(db, 'people', user.uid), { name: user.name.slice(0, 80), seen: Date.now() }).catch(() => {});
+  // listed so a rank can be given to them; merged, so the ID stays
+  const me = fs.doc(db, 'people', user.uid);
+  fs.setDoc(me, { name: user.name.slice(0, 80), seen: Date.now() }, { merge: true })
+    .then(() => fs.getDoc(me))
+    .then((d) => {
+      const h = d.data()?.handle;
+      if (state.user?.uid === user.uid) set({ handle: typeof h === 'string' ? h : null, handleKnown: true });
+    })
+    .catch(() => {});
   stopRank?.();
   if (user.uid === CREATOR_UID) {
     set({ rank: 'creator' });
@@ -171,7 +182,7 @@ function stop() {
   foldersPending = false;
   stopRank?.();
   stopRank = null;
-  set({ user: null, busy: false, failed: false, rank: null });
+  set({ user: null, busy: false, failed: false, rank: null, handle: null, handleKnown: false });
 }
 
 let watching = false;
@@ -289,5 +300,37 @@ export async function openShare(id: string): Promise<Shared | null> {
     return exp ? { exp, by: typeof v.by === 'string' ? v.by : '' } : null;
   } catch {
     return null;
+  }
+}
+
+// ---- IDs: handles/{id} -> uid, chosen once ----
+
+/** Lower-case letters, digits and _, 3 to 20 of them. */
+export const HANDLE = /^[a-z0-9_]{3,20}$/;
+
+export async function handleFree(h: string): Promise<boolean> {
+  const { fs, db } = await firebase();
+  return !(await fs.getDoc(fs.doc(db, 'handles', h))).exists();
+}
+
+export type ClaimResult = 'ok' | 'taken' | 'bad' | 'failed';
+
+/** Take an ID for the signed-in account: the ID and the account are written together, or neither. */
+export async function claimHandle(h: string): Promise<ClaimResult> {
+  const user = state.user;
+  if (!user || state.handle) return 'failed';
+  if (!HANDLE.test(h)) return 'bad';
+  try {
+    const { fs, db } = await firebase();
+    if (!(await handleFree(h))) return 'taken';
+    const b = fs.writeBatch(db);
+    b.set(fs.doc(db, 'handles', h), { uid: user.uid });
+    b.set(fs.doc(db, 'people', user.uid), { name: user.name.slice(0, 80), seen: Date.now(), handle: h }, { merge: true });
+    await b.commit();
+    set({ handle: h, handleKnown: true });
+    return 'ok';
+  } catch {
+    // taken in the moment between the look and the write
+    return (await handleFree(h).catch(() => true)) ? 'failed' : 'taken';
   }
 }

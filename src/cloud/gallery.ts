@@ -21,6 +21,8 @@ export interface Post {
   pinned: boolean;
   /** A gallery folder id, or null. */
   folder: string | null;
+  /** The poster's ID, when they had one. */
+  handle: string | null;
 }
 
 export interface GalleryFolder {
@@ -31,11 +33,14 @@ export interface GalleryFolder {
 export interface Person {
   uid: string;
   name: string;
+  handle: string | null;
   rank: Rank | null;
 }
 
 const isAdmin = (r: Rank | null) => r === 'creator' || r === 'admin';
 export const canPost = () => !!cloudState().user && cloudState().rank !== null;
+/** Posting shows the poster's ID, so one is needed first. */
+export const needsHandle = () => !!cloudState().user && cloudState().handleKnown && !cloudState().handle;
 export const canManage = () => isAdmin(cloudState().rank);
 /** A post may come down by its poster, or by ADMIN and the CREATOR. */
 export const canTakeDown = (p: Post) => !!cloudState().user && (p.owner === cloudState().user!.uid || canManage());
@@ -80,6 +85,7 @@ export async function listGallery(): Promise<Post[]> {
       at: Number(v.at ?? 0),
       pinned: v.pinned === true,
       folder: typeof v.folder === 'string' ? v.folder : null,
+      handle: typeof v.handle === 'string' ? v.handle : null,
     };
   });
 }
@@ -126,7 +132,7 @@ export const galleryOrder = (a: Post, b: Post) => Number(b.pinned) - Number(a.pi
 /** Posts whose title or poster's name holds every word of the query, any case. */
 export function matches(p: Post, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const hay = (p.title + ' ' + p.by).toLowerCase();
+  const hay = (p.title + ' ' + p.by + ' @' + (p.handle ?? '')).toLowerCase();
   return words.every((w) => hay.includes(w));
 }
 
@@ -160,6 +166,7 @@ export async function post(entryId: string): Promise<PostResult> {
       data,
       thumb: thumb && thumb.length < 80_000 ? thumb : null,
       at: Date.now(),
+      ...(cloudState().handle ? { handle: cloudState().handle } : {}),
     }, { merge: true });
     return 'ok';
   } catch (err) {
@@ -207,7 +214,10 @@ export async function openPost(id: string): Promise<{ exp: Experiment; by: strin
 export async function listPeople(): Promise<Person[]> {
   const { fs, db } = await firebase();
   const [snap] = await Promise.all([fs.getDocs(fs.collection(db, 'people')), loadRanks()]);
-  const out = snap.docs.map((d) => ({ uid: d.id, name: String((d.data() as { name?: unknown }).name ?? ''), rank: rankOf(d.id) }));
+  const out = snap.docs.map((d) => {
+    const v = d.data() as { name?: unknown; handle?: unknown };
+    return { uid: d.id, name: String(v.name ?? ''), handle: typeof v.handle === 'string' ? v.handle : null, rank: rankOf(d.id) };
+  });
   const order = { creator: 0, admin: 1, verified: 2 } as const;
   return out.sort((a, b) => (a.rank ? order[a.rank] : 3) - (b.rank ? order[b.rank] : 3) || a.name.localeCompare(b.name));
 }

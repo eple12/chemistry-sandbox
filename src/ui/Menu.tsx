@@ -11,6 +11,7 @@ import { APP_NAME } from './Splash';
 import { scenes, when } from './when';
 import { GalleryView, MembersView, PostPop, RankBadge } from './Gallery';
 import { canManage, canPost } from '../cloud/gallery';
+import { at, openHandlePicker } from './Handle';
 import { getLang, setLang, t as tr, type Lang } from '../i18n';
 import { cloudState, share, signIn, signOut, syncNow, unshare, useCloud } from '../cloud/cloud';
 
@@ -331,6 +332,15 @@ function Account() {
         <span className="fname">{c.user.name}</span>
         <RankBadge rank={c.rank} />
       </div>
+      {c.handle ? (
+        <span className="dim handle">{at(c.handle)}</span>
+      ) : (
+        c.handleKnown && (
+          <button className="linkish" onClick={openHandlePicker}>
+            {tr('Choose your ID')}
+          </button>
+        )
+      )}
       <div className="sync">
         <Icon name="cloud" off={c.busy} />
         {c.failed ? (

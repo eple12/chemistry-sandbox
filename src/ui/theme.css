@@ -1872,10 +1872,23 @@ html:lang(ko) body {
 .mnote {
   margin: 0 0 calc(var(--p) * 6);
 }
+/* search: a field with a magnifier inside its left edge */
 .mhead .find {
   margin-left: auto;
-  width: calc(var(--p) * 120);
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: calc(var(--p) * 130);
   max-width: 50%;
+}
+.find > .icon {
+  position: absolute;
+  left: calc(var(--p) * 3);
+  pointer-events: none;
+}
+.find > input.num.name-in {
+  width: 100%;
+  padding-left: calc(var(--p) * 18);
 }
 .plist {
   display: flex;
@@ -1913,7 +1926,12 @@ html:lang(ko) body {
 .gfolders .chip {
   display: inline-flex;
   align-items: center;
-  gap: calc(var(--p) * 2);
+  gap: calc(var(--p) * 3);
+  height: calc(var(--p) * 15);
+  padding: 0 calc(var(--p) * 5);
+  font-family: Galmuri9, monospace;
+  font-size: calc(var(--p) * 10);
+  line-height: calc(var(--p) * 13);
 }
 .gfolders .nameedit {
   width: calc(var(--p) * 80);
@@ -1923,4 +1941,52 @@ html:lang(ko) body {
 }
 .card .ctitle .icon + .fit {
   margin-left: calc(var(--p) * 2);
+}
+
+/* choosing an ID */
+.dialog.small {
+  width: calc(var(--p) * 230);
+  height: auto;
+}
+.hbody {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--p) * 6);
+  padding: calc(var(--p) * 8) calc(var(--p) * 10) calc(var(--p) * 10);
+}
+.hbody p {
+  margin: 0;
+}
+.hfield {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--p) * 2);
+}
+.hfield .hat {
+  color: var(--c-textDim);
+}
+.hfield input.num.name-in {
+  flex: 1;
+  width: auto;
+}
+.hnote.ok {
+  color: var(--c-accent);
+}
+.hnote.warn {
+  color: var(--c-warn);
+}
+.hbody .row2 {
+  display: flex;
+  justify-content: flex-end;
+  gap: calc(var(--p) * 4);
+}
+.account .handle {
+  padding-left: calc(var(--p) * 14);
+}
+
+.tbtn.primary:disabled {
+  background: var(--c-panelHi);
+  border-color: var(--c-lineSoft);
+  color: var(--c-textOff);
+  cursor: default;
 }

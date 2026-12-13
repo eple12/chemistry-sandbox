@@ -32,6 +32,7 @@ import {
 } from '../cloud/gallery';
 import { Icon, IconButton } from './parts';
 import { scenes, when } from './when';
+import { at, openHandlePicker } from './Handle';
 
 const LABEL: Record<Rank, string> = { creator: 'CREATOR', admin: 'ADMIN', verified: 'VERIFIED' };
 /** Each rank's mark: a yellow crown, a white shield, a white check. */
@@ -69,6 +70,7 @@ export function useRanks() {
 export function PostPop({ id, onClose }: { id: string; onClose: () => void }) {
   const [posted, setPosted] = useState<boolean | null>(null);
   const [working, setWorking] = useState(false);
+  const cloud = useCloud();
   useEffect(() => {
     let live = true;
     isPosted(id).then(
@@ -89,6 +91,26 @@ export function PostPop({ id, onClose }: { id: string; onClose: () => void }) {
     else if (r === 'denied') store.say(tr('Your account cannot post to the gallery'));
     else store.say(tr('Could not post to the gallery'));
   };
+  if (cloud.handleKnown && !cloud.handle)
+    return (
+      <div className="cpop sharepop" onClick={(ev) => ev.stopPropagation()}>
+        <span>{tr('Choose your ID before posting')}</span>
+        <div className="row2">
+          <button className="tbtn" onClick={onClose}>
+            {tr('Close')}
+          </button>
+          <button
+            className="tbtn primary"
+            onClick={() => {
+              onClose();
+              openHandlePicker();
+            }}
+          >
+            {tr('Choose your ID')}
+          </button>
+        </div>
+      </div>
+    );
   return (
     <div className="cpop sharepop" onClick={(ev) => ev.stopPropagation()}>
       <span>{posted === null ? tr('Checking the gallery') : posted ? tr('In the gallery. Post it again to show this version') : tr('Everyone can see it in the gallery')}</span>
@@ -153,7 +175,10 @@ function PostCard({ p, folders, onChange }: { p: Post; folders: GalleryFolder[];
           <span className="fit">{p.title}</span>
         </span>
         <span className="dim byline">
-          <span className="fit">{p.by}</span>
+          <span className="fit">
+            {p.by}
+            {p.handle && <span className="handle"> {at(p.handle)}</span>}
+          </span>
           <RankBadge rank={rank} />
         </span>
         <span className="dim">
@@ -286,7 +311,7 @@ export function GalleryView() {
     <section>
       <div className="mhead">
         <span className="htitle">{tr('Gallery')}</span>
-        <input className="num name-in find" placeholder={tr('Find by title or name')} value={query} onChange={(e) => setQuery(e.target.value)} spellCheck={false} />
+        <SearchBox value={query} onChange={setQuery} placeholder={tr('Find by title, name or ID')} />
       </div>
       {(folders.length > 0 || manage) && (
         <div className="gfolders">
@@ -388,6 +413,7 @@ function PersonRow({ p, me, onChange }: { p: Person; me: string; onChange: (r: P
     <div className="prow">
       <Icon name="user" />
       <span className="fit pname">{p.name || tr('No name')}</span>
+      {p.handle && <span className="dim handle">{at(p.handle)}</span>}
       <RankBadge rank={p.rank} />
       <span className="spacer" />
       {!fixed &&
@@ -417,13 +443,13 @@ export function MembersView() {
     };
   }, []);
   if (!canManage()) return null;
-  const q = find.trim().toLowerCase();
-  const shown = people?.filter((p) => !q || p.name.toLowerCase().includes(q)) ?? [];
+  const q = find.trim().toLowerCase().replace(/^@/, '');
+  const shown = people?.filter((p) => !q || p.name.toLowerCase().includes(q) || (p.handle ?? '').includes(q)) ?? [];
   return (
     <section>
       <div className="mhead">
         <span className="htitle">{tr('Members')}</span>
-        <input className="num name-in find" placeholder={tr('Find a name')} value={find} onChange={(e) => setFind(e.target.value)} spellCheck={false} />
+        <SearchBox value={find} onChange={setFind} placeholder={tr('Find a name or ID')} />
       </div>
       <p className="dim mnote">{tr('VERIFIED can post to the gallery and take down their own posts. ADMIN can also take down any post and give these ranks')}</p>
       {failed ? (
@@ -438,5 +464,15 @@ export function MembersView() {
         </div>
       )}
     </section>
+  );
+}
+
+/** A search field with a small magnifier in front. */
+function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  return (
+    <label className="find">
+      <Icon name="search" />
+      <input className="num name-in" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} />
+    </label>
   );
 }
