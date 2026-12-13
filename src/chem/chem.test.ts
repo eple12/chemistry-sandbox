@@ -125,6 +125,30 @@ describe('precipitation and solubility', () => {
     run(m, 1);
     expect(m.phases.BaSO4.n).toBeCloseTo(0.001, 4);
   });
+  it('salts of hydrolysing metals give clear acidic solutions, with no hydroxide', () => {
+    // the aqua ion is a weak acid: 0.2 M CuSO4 is near pH 4, too acidic for Cu(OH)2
+    const cu = make([['water', 50]]);
+    settle(cu);
+    mixInto(cu, REAGENT['s:CuSO4.5H2O'].make(2.5));
+    run(cu, 60);
+    expect(cu.phases['Cu(OH)2']?.n ?? 0).toBe(0);
+    expect(pH(cu)).toBeGreaterThan(3.6);
+    expect(pH(cu)).toBeLessThan(4.6);
+    const bottles: [string, string, number, number][] = [
+      ['CuSO4-0.5', 'Cu(OH)2', 3.5, 4.5],
+      ['FeCl3-0.1', 'Fe(OH)3', 1.4, 2.2],
+      ['ZnSO4-0.5', 'Zn(OH)2', 4.5, 6],
+      ['PbNO3-0.1', 'Pb(OH)2', 3.5, 5],
+      ['FeSO4-0.1', 'Fe(OH)2', 5, 6.5],
+    ];
+    for (const [id, hydroxide, lo, hi] of bottles) {
+      const m = make([[id, 10]]);
+      run(m, 30);
+      expect(m.phases[hydroxide]?.n ?? 0, id).toBe(0);
+      expect(pH(m), id).toBeGreaterThan(lo);
+      expect(pH(m), id).toBeLessThan(hi);
+    }
+  });
 });
 
 describe('gas and redox', () => {

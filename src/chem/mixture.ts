@@ -150,32 +150,49 @@ function fractions(K: number[], h: number): number[] {
 const weakK = (c: Component, T: number) =>
   c.weak!.pKa.map((pKa, i) => vantHoff(10 ** -pKa, c.weak!.species[i + 1].dHf - c.weak!.species[i].dHf, T));
 
+/** Free metal ion from its total C, when C = M d + 2 D M^2 (d: 1 and the single-ion complexes over M,
+ *  D: the dimer over M^2). */
+function freeIon(C: number, d: number, D: number): number {
+  if (D <= 0) return C / d;
+  return (2 * C) / (d + Math.sqrt(d * d + 8 * D * C));
+}
+
 /** Solve the proton balance for [H+]. */
 export function solveH(m: Mixture, V: number, T: number): number {
   const kw = Kw(T);
   const Hc = m.H / V;
   const runs: WeakRun[] = [];
-  const hyd: { C: number; n: number; beta: number; amm: number }[] = [];
+  const hyd: { C: number; n: number; beta: number; K: number; K22: number; amm: number }[] = [];
   for (const [k, n] of Object.entries(m.aq)) {
     const comp = COMPONENTS[k];
     if (comp?.weak && n > 0) runs.push({ comp, C: n / V, K: weakK(comp, T) });
   }
-  // free NH3 hardly moves the pH of a hydroxo system, so take it once at the current pH
+  // free NH3 hardly moves the pH of a metal ion's equilibria, so take it once at the current pH
   let nh3 = 0;
   for (const [k, n] of Object.entries(m.aq)) {
     const comp = COMPONENTS[k];
-    if (!comp?.hydroxo || n <= 0) continue;
+    if (!(comp?.hydroxo || comp?.hydrolysis) || n <= 0) continue;
     if (!nh3 && m.aq.NH3) nh3 = speciateNH3(m, V, T, m.h || 1e-7);
-    hyd.push({ C: n / V, n: comp.hydroxo.n, beta: comp.hydroxo.beta, amm: comp.ammine ? comp.ammine.beta * nh3 ** comp.ammine.n : 0 });
+    hyd.push({
+      C: n / V,
+      n: comp.hydroxo?.n ?? 0,
+      beta: comp.hydroxo?.beta ?? 0,
+      K: comp.hydrolysis ? 10 ** -comp.hydrolysis.pK : 0,
+      K22: comp.hydrolysis?.dimer ? 10 ** -comp.hydrolysis.dimer.pK : 0,
+      amm: comp.ammine ? comp.ammine.beta * nh3 ** comp.ammine.n : 0,
+    });
   }
   const g = (h: number) => {
     let s = h - kw / h - Hc;
-    // each hydroxo complex holds n OH-
+    // each hydroxo complex holds n OH-, the hydrolysed aqua ion one, the dimer two
     if (hyd.length) {
       const oh = kw / h;
       for (const x of hyd) {
-        const b = x.beta * oh ** x.n;
-        s -= (x.n * x.C * b) / (1 + b + x.amm);
+        const b = x.n ? x.beta * oh ** x.n : 0;
+        const q = x.K / h;
+        const D = x.K22 / (h * h);
+        const M = freeIon(x.C, 1 + b + q + x.amm, D);
+        s -= M * (x.n * b + q) + 2 * D * M * M;
       }
     }
     for (const r of runs) {
@@ -276,11 +293,16 @@ export function speciate(m: Mixture, hGiven?: number): Spec | null {
     const tot = n / V;
     const a = comp.ammine && nh3 > 0 ? comp.ammine.beta * nh3 ** comp.ammine.n : 0;
     const b = comp.hydroxo ? comp.hydroxo.beta * oh ** comp.hydroxo.n : 0;
-    if (a + b > 0) {
-      const d = 1 + a + b;
-      c[k] = tot / d;
-      if (a) c[comp.ammine!.name] = (tot * a) / d;
-      if (b) c[comp.hydroxo!.name] = (tot * b) / d;
+    const q = comp.hydrolysis ? 10 ** -comp.hydrolysis.pK / h : 0;
+    const dim = comp.hydrolysis?.dimer;
+    const D = dim ? 10 ** -dim.pK / (h * h) : 0;
+    if (a + b + q > 0) {
+      const M = freeIon(tot, 1 + a + b + q, D);
+      c[k] = M;
+      if (a) c[comp.ammine!.name] = M * a;
+      if (b) c[comp.hydroxo!.name] = M * b;
+      if (q) c[comp.hydrolysis!.name] = M * q;
+      if (D) c[dim!.name] = D * M * M;
     } else c[k] = tot;
   }
   return { V, h, pH: -Math.log10(h), c };

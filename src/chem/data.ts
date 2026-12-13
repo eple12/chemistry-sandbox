@@ -31,6 +31,10 @@ export interface Component {
   ammine?: { n: number; beta: number; name: string; eps?: RGB };
   /** Hydroxo complex: M + n OH- = name, overall beta. Makes the hydroxide dissolve in excess base. */
   hydroxo?: { n: number; beta: number; name: string };
+  /** First hydrolysis of the aqua ion, M + H2O = MOH + H+, pK = -log *K. It makes a solution of the salt
+   *  acidic, and keeps the hydroxide from coming out of it. Where the dimer, 2 M + 2 H2O = M2(OH)2 + 2 H+,
+   *  sets the pH of a strong solution, its pK = -log *beta22 too. */
+  hydrolysis?: { pK: number; name: string; dimer?: { pK: number; name: string } };
   /** Partial molar volume, mL/mol, when it matters for the liquid volume. */
   vol?: number;
   /** Specific rotation [α]D at 20 °C, degrees per dm per g/mL. */
@@ -50,19 +54,21 @@ export const COMPONENTS: Record<string, Component> = Object.fromEntries(
     C('Na+', 22.99, -240.12),
     C('K+', 39.1, -252.38),
     C('Ag+', 107.87, 105.58, { ammine: { n: 2, beta: 1.7e7, name: 'Ag(NH3)2+' } }),
-    C('Cu2+', 63.55, 64.77, { eps: [3.2, 0.42, 0.05], ammine: { n: 4, beta: 1.1e13, name: 'Cu(NH3)4 2+', eps: [42, 9, 0.4] } }),
+    // hydrolysis constants: Baes and Mesmer, The Hydrolysis of Cations (1976), 25 °C; copper from
+    // Powell et al., Pure Appl. Chem. 79 (2007) 895, whose dimer brings 0.2 M CuSO4 to about pH 4
+    C('Cu2+', 63.55, 64.77, { hydrolysis: { pK: 7.95, name: 'CuOH+', dimer: { pK: 10.43, name: 'Cu2(OH)2 2+' } }, eps: [3.2, 0.42, 0.05], ammine: { n: 4, beta: 1.1e13, name: 'Cu(NH3)4 2+', eps: [42, 9, 0.4] } }),
     // zincate and plumbite betas chosen so the hydroxides redissolve as in Baes and Mesmer
-    C('Zn2+', 65.38, -153.89, { ammine: { n: 4, beta: 2.9e9, name: 'Zn(NH3)4 2+' }, hydroxo: { n: 4, beta: 1e16, name: 'Zn(OH)4 2-' } }),
-    C('Mg2+', 24.31, -466.85),
+    C('Zn2+', 65.38, -153.89, { hydrolysis: { pK: 8.96, name: 'ZnOH+' }, ammine: { n: 4, beta: 2.9e9, name: 'Zn(NH3)4 2+' }, hydroxo: { n: 4, beta: 1e16, name: 'Zn(OH)4 2-' } }),
+    C('Mg2+', 24.31, -466.85, { hydrolysis: { pK: 11.44, name: 'MgOH+' } }),
     C('Ca2+', 40.08, -542.83),
     C('Ba2+', 137.33, -537.64),
-    C('Fe2+', 55.85, -89.1, { eps: [0.35, 0.03, 0.22] }),
-    C('Fe3+', 55.85, -48.5, { eps: [0.06, 0.9, 7.5] }),
-    C('Pb2+', 207.2, -1.7, { hydroxo: { n: 3, beta: 2.8e18, name: 'Pb(OH)3-' } }),
-    C('Al3+', 26.98, -531, { hydroxo: { n: 4, beta: 1e33, name: 'Al(OH)4-' } }),
-    C('Ni2+', 58.69, -54, { eps: [2.2, 0.12, 1.4], ammine: { n: 6, beta: 3.1e8, name: 'Ni(NH3)6 2+', eps: [3.6, 4.6, 0.9] } }),
-    C('Co2+', 58.93, -58.2, { eps: [0.25, 3.5, 0.9], ammine: { n: 6, beta: 1.3e5, name: 'Co(NH3)6 2+', eps: [0.6, 2.4, 1.2] } }),
-    C('Mn2+', 54.94, -220.75),
+    C('Fe2+', 55.85, -89.1, { hydrolysis: { pK: 9.5, name: 'FeOH+' }, eps: [0.35, 0.03, 0.22] }),
+    C('Fe3+', 55.85, -48.5, { hydrolysis: { pK: 2.19, name: 'FeOH 2+' }, eps: [0.06, 0.9, 7.5] }),
+    C('Pb2+', 207.2, -1.7, { hydrolysis: { pK: 7.71, name: 'PbOH+' }, hydroxo: { n: 3, beta: 2.8e18, name: 'Pb(OH)3-' } }),
+    C('Al3+', 26.98, -531, { hydrolysis: { pK: 4.97, name: 'AlOH 2+' }, hydroxo: { n: 4, beta: 1e33, name: 'Al(OH)4-' } }),
+    C('Ni2+', 58.69, -54, { hydrolysis: { pK: 9.86, name: 'NiOH+' }, eps: [2.2, 0.12, 1.4], ammine: { n: 6, beta: 3.1e8, name: 'Ni(NH3)6 2+', eps: [3.6, 4.6, 0.9] } }),
+    C('Co2+', 58.93, -58.2, { hydrolysis: { pK: 9.65, name: 'CoOH+' }, eps: [0.25, 3.5, 0.9], ammine: { n: 6, beta: 1.3e5, name: 'Co(NH3)6 2+', eps: [0.6, 2.4, 1.2] } }),
+    C('Mn2+', 54.94, -220.75, { hydrolysis: { pK: 10.59, name: 'MnOH+' } }),
     C('Cl-', 35.45, -167.16),
     C('Br-', 79.9, -121.55),
     C('I-', 126.9, -55.19),
