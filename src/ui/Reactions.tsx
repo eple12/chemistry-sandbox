@@ -4,7 +4,7 @@ import { t } from '../i18n';
 import { balance, deltaH, kindOf, kOf, labelOfSp, speciesList, type CustomReaction, type Term } from '../chem/custom';
 import { store, useStore } from '../model/store';
 import { Formula } from './Formula';
-import { NumField } from './Inspector';
+import { NumField, SignButton } from './Inspector';
 import { IconButton } from './parts';
 
 function SpeciesPicker({ value, onChange, noGas }: { value: string; onChange: (sp: string) => void; noGas?: boolean }) {
@@ -141,7 +141,7 @@ function Editor({ r, update }: { r: CustomReaction; update: (r: CustomReaction) 
       <div className="sub">{t('Equilibrium')}</div>
       <div className="row">
         <span className="label">ΔG°</span>
-        <OptNum value={r.dG} placeholder={t('none')} onCommit={(dG) => update(withDG(r, dG))} />
+        <OptNum signed value={r.dG} placeholder={t('none')} onCommit={(dG) => update(withDG(r, dG))} />
         <span className="unit">kJ/mol</span>
         <span className="unit">{t('at 25 °C')}</span>
       </div>
@@ -252,7 +252,7 @@ export function Reactions() {
 }
 
 /** A number that may be left empty: empty means the default, shown greyed in the box. */
-function OptNum({ value, placeholder, onCommit }: { value: number | undefined; placeholder: string; onCommit: (v: number | undefined) => void }) {
+function OptNum({ value, placeholder, onCommit, signed }: { value: number | undefined; placeholder: string; onCommit: (v: number | undefined) => void; signed?: boolean }) {
   const show = value === undefined ? '' : String(value);
   const [draft, setDraft] = useState(show);
   useEffect(() => setDraft(show), [show]);
@@ -263,7 +263,7 @@ function OptNum({ value, placeholder, onCommit }: { value: number | undefined; p
       if (v !== value) onCommit(v);
     } else setDraft(show);
   };
-  return (
+  const field = (
     <input
       className="num"
       inputMode="decimal"
@@ -280,6 +280,20 @@ function OptNum({ value, placeholder, onCommit }: { value: number | undefined; p
         }
       }}
     />
+  );
+  if (!signed) return field;
+  return (
+    <>
+      {field}
+      <SignButton
+        draft={draft}
+        setDraft={setDraft}
+        onFlip={(v) => {
+          setDraft(String(v));
+          onCommit(v);
+        }}
+      />
+    </>
   );
 }
 

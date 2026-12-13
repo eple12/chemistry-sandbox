@@ -139,21 +139,21 @@ function Editor({ s, update }: { s: CustomSubstance; update: (s: CustomSubstance
       {dissolves !== 'no' && (
         <div className="row">
           <span className="label">{t('Heat of solution')}</span>
-          <NumField value={s.dHsol} onCommit={(dHsol) => update({ ...s, dHsol })} />
+          <NumField signed value={s.dHsol} onCommit={(dHsol) => update({ ...s, dHsol })} />
           <span className="unit">kJ/mol</span>
         </div>
       )}
       {dissolves !== 'no' && (
         <div className="row">
           <span className="label">{t('Specific rotation')}</span>
-          <NumField value={s.rotation ?? 0} onCommit={(r) => update({ ...s, rotation: r || undefined })} />
+          <NumField signed value={s.rotation ?? 0} onCommit={(r) => update({ ...s, rotation: r || undefined })} />
           <span className="unit">°</span>
         </div>
       )}
       <div className="sub">{t('Reactions')}</div>
       <div className="row">
         <span className="label">ΔHf°</span>
-        <NumField wide value={s.dHf} onCommit={(dHf) => update({ ...s, dHf })} />
+        <NumField signed wide value={s.dHf} onCommit={(dHf) => update({ ...s, dHf })} />
         <span className="unit">kJ/mol</span>
       </div>
     </div>

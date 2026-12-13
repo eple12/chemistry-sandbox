@@ -26,7 +26,26 @@ function ReagentName({ id }: { id: string }) {
   return <Formula text={t(r?.label ?? id)} />;
 }
 
-export function NumField({ value, onCommit, wide }: { value: number; onCommit: (v: number) => void; wide?: boolean }) {
+/** Turns a number negative or back: a phone's number keypad often has no minus key. */
+export function SignButton({ draft, setDraft, onFlip }: { draft: string; setDraft: (d: string) => void; onFlip: (v: number) => void }) {
+  return (
+    <button
+      className="tbtn sign"
+      aria-label="±"
+      // keep the field's keyboard up
+      onPointerDown={(e) => e.preventDefault()}
+      onClick={() => {
+        const v = parseFloat(draft);
+        if (Number.isFinite(v) && v !== 0) onFlip(-v);
+        else setDraft(draft.startsWith('-') ? draft.slice(1) : '-' + draft);
+      }}
+    >
+      ±
+    </button>
+  );
+}
+
+export function NumField({ value, onCommit, wide, signed }: { value: number; onCommit: (v: number) => void; wide?: boolean; signed?: boolean }) {
   const [draft, setDraft] = useState(String(value));
   useEffect(() => setDraft(String(value)), [value]);
   const commit = () => {
@@ -34,7 +53,7 @@ export function NumField({ value, onCommit, wide }: { value: number; onCommit: (
     if (Number.isFinite(v) && v !== value) onCommit(v);
     setDraft(String(value));
   };
-  return (
+  const field = (
     <input
       className={'num' + (wide ? ' wide' : '')}
       inputMode="decimal"
@@ -50,6 +69,20 @@ export function NumField({ value, onCommit, wide }: { value: number; onCommit: (
         }
       }}
     />
+  );
+  if (!signed) return field;
+  return (
+    <>
+      {field}
+      <SignButton
+        draft={draft}
+        setDraft={setDraft}
+        onFlip={(v) => {
+          setDraft(String(v));
+          onCommit(v);
+        }}
+      />
+    </>
   );
 }
 

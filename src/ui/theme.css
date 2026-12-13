@@ -2137,3 +2137,11 @@ html:lang(ko) body {
   color: var(--c-textOff);
   cursor: default;
 }
+
+/* flips a number's sign: phone number keypads often have no minus */
+.tbtn.sign {
+  flex-shrink: 0;
+  min-width: calc(var(--p) * 13);
+  padding: 0 calc(var(--p) * 2);
+  text-align: center;
+}
