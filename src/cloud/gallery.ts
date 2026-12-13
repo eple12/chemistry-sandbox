@@ -1,0 +1,176 @@
+// The public gallery (gallery/{id}) and the ranks that decide who may post in it (ranks/{uid}).
+// Anyone can look; VERIFIED, ADMIN and the CREATER post; ADMIN and the CREATER take anything down
+// and give or take ranks. firestore.rules holds the same rules: these checks only shape the screens.
+import { library } from '../model/library';
+import { checkExperiment } from '../sim/validate';
+import type { Experiment } from '../sim/timeline';
+import { cloudState, firebase, type Rank } from './cloud';
+import { CREATOR_UID } from './config';
+
+export const MAX_POST = 900_000;
+
+export interface Post {
+  id: string;
+  owner: string;
+  by: string;
+  title: string;
+  scenes: number;
+  thumb: string | null;
+  at: number;
+}
+
+export interface Person {
+  uid: string;
+  name: string;
+  rank: Rank | null;
+}
+
+const isAdmin = (r: Rank | null) => r === 'creator' || r === 'admin';
+export const canPost = () => !!cloudState().user && cloudState().rank !== null;
+export const canManage = () => isAdmin(cloudState().rank);
+/** A post may come down by its poster, or by ADMIN and the CREATER. */
+export const canTakeDown = (p: Post) => !!cloudState().user && (p.owner === cloudState().user!.uid || canManage());
+
+/** One post per experiment per account: posting again brings it up to date. */
+const postId = (uid: string, entryId: string) => `${uid}_${entryId}`.replace(/[^A-Za-z0-9_-]/g, '');
+
+// ---- ranks, readable by anyone (badges) ----
+
+let ranks: Map<string, Rank> | null = null;
+const rankListeners = new Set<() => void>();
+export const subscribeRanks = (l: () => void) => (rankListeners.add(l), () => void rankListeners.delete(l));
+export const rankOf = (uid: string): Rank | null => (uid === CREATOR_UID ? 'creator' : (ranks?.get(uid) ?? null));
+export const ranksVersion = () => ranks;
+
+export async function loadRanks(): Promise<void> {
+  const { fs, db } = await firebase();
+  const snap = await fs.getDocs(fs.collection(db, 'ranks'));
+  const m = new Map<string, Rank>();
+  for (const d of snap.docs) {
+    const r = (d.data() as { rank?: unknown }).rank;
+    if (r === 'admin' || r === 'verified') m.set(d.id, r);
+  }
+  ranks = m;
+  rankListeners.forEach((l) => l());
+}
+
+// ---- the gallery ----
+
+export async function listGallery(): Promise<Post[]> {
+  const { fs, db } = await firebase();
+  const snap = await fs.getDocs(fs.query(fs.collection(db, 'gallery'), fs.orderBy('at', 'desc'), fs.limit(200)));
+  return snap.docs.map((d) => {
+    const v = d.data() as Partial<Post>;
+    return {
+      id: d.id,
+      owner: String(v.owner ?? ''),
+      by: String(v.by ?? ''),
+      title: String(v.title ?? ''),
+      scenes: Number(v.scenes ?? 0),
+      thumb: typeof v.thumb === 'string' && v.thumb.startsWith('data:image/png') ? v.thumb : null,
+      at: Number(v.at ?? 0),
+    };
+  });
+}
+
+/** Whether this experiment of the signed-in account is in the gallery. */
+export async function isPosted(entryId: string): Promise<boolean> {
+  const user = cloudState().user;
+  if (!user) return false;
+  const { fs, db } = await firebase();
+  return (await fs.getDoc(fs.doc(db, 'gallery', postId(user.uid, entryId)))).exists();
+}
+
+export type PostResult = 'ok' | 'big' | 'denied' | 'failed';
+
+/** Put an experiment from the library in the gallery as it is now, or bring its post up to date. */
+export async function post(entryId: string): Promise<PostResult> {
+  const user = cloudState().user;
+  const e = library.entry(entryId);
+  const data = library.raw(entryId);
+  if (!user || !e || !data) return 'failed';
+  if (!canPost()) return 'denied';
+  if (data.length > MAX_POST) return 'big';
+  const thumb = library.thumb(entryId);
+  try {
+    const { fs, db } = await firebase();
+    await fs.setDoc(fs.doc(db, 'gallery', postId(user.uid, entryId)), {
+      owner: user.uid,
+      by: user.name.slice(0, 80),
+      title: e.title.slice(0, 120),
+      scenes: e.scenes,
+      data,
+      thumb: thumb && thumb.length < 80_000 ? thumb : null,
+      at: Date.now(),
+    });
+    return 'ok';
+  } catch (err) {
+    return String(err).includes('permission') ? 'denied' : 'failed';
+  }
+}
+
+export async function takeDown(id: string): Promise<boolean> {
+  try {
+    const { fs, db } = await firebase();
+    await fs.deleteDoc(fs.doc(db, 'gallery', id));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const unpost = (entryId: string) => {
+  const user = cloudState().user;
+  return user ? takeDown(postId(user.uid, entryId)) : Promise.resolve(false);
+};
+
+export const galleryUrl = (id: string) => `${location.origin}${location.pathname}#g=${id}`;
+
+export function linkedPost(): string | null {
+  const m = /^#g=([A-Za-z0-9_-]{6,200})$/.exec(location.hash);
+  return m ? m[1] : null;
+}
+
+export async function openPost(id: string): Promise<{ exp: Experiment; by: string; owner: string } | null> {
+  try {
+    const { fs, db } = await firebase();
+    const d = await fs.getDoc(fs.doc(db, 'gallery', id));
+    if (!d.exists()) return null;
+    const v = d.data() as { data?: unknown; by?: unknown; owner?: unknown };
+    const exp = typeof v.data === 'string' ? checkExperiment(JSON.parse(v.data)) : null;
+    return exp ? { exp, by: String(v.by ?? ''), owner: String(v.owner ?? '') } : null;
+  } catch {
+    return null;
+  }
+}
+
+// ---- giving ranks: ADMIN and the CREATER ----
+
+export async function listPeople(): Promise<Person[]> {
+  const { fs, db } = await firebase();
+  const [snap] = await Promise.all([fs.getDocs(fs.collection(db, 'people')), loadRanks()]);
+  const out = snap.docs.map((d) => ({ uid: d.id, name: String((d.data() as { name?: unknown }).name ?? ''), rank: rankOf(d.id) }));
+  const order = { creator: 0, admin: 1, verified: 2 } as const;
+  return out.sort((a, b) => (a.rank ? order[a.rank] : 3) - (b.rank ? order[b.rank] : 3) || a.name.localeCompare(b.name));
+}
+
+/** Give a rank, or take it away (null). The CREATER keeps theirs. */
+export async function setRank(p: Person, rank: 'admin' | 'verified' | null): Promise<boolean> {
+  const me = cloudState().user;
+  if (!me || !canManage() || p.uid === CREATOR_UID) return false;
+  try {
+    const { fs, db } = await firebase();
+    const ref = fs.doc(db, 'ranks', p.uid);
+    if (rank) await fs.setDoc(ref, { rank, name: p.name.slice(0, 80), by: me.uid, at: Date.now() });
+    else await fs.deleteDoc(ref);
+    if (ranks) {
+      if (rank) ranks.set(p.uid, rank);
+      else ranks.delete(p.uid);
+      ranks = new Map(ranks);
+      rankListeners.forEach((l) => l());
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}

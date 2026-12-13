@@ -18,12 +18,24 @@ import { TopBar } from './ui/TopBar';
 import { Menu } from './ui/Menu';
 import { Splash } from './ui/Splash';
 import { linkedShare, openShare } from './cloud/cloud';
+import { linkedPost, openPost } from './cloud/gallery';
 import { firebaseConfig } from './cloud/config';
 
 /** A share link in the address opens that experiment to watch. */
 function useShareLink() {
   useEffect(() => {
     const go = async () => {
+      const g = linkedPost();
+      if (g) {
+        if (!firebaseConfig) return;
+        const got = await openPost(g);
+        if (got) store.open(got.exp, null, { by: got.by, owner: got.owner });
+        else {
+          history.replaceState(null, '', location.pathname + location.search);
+          store.say(t('This gallery post is not there any more'));
+        }
+        return;
+      }
       const id = linkedShare();
       if (!id) return;
       if (!firebaseConfig) return store.say(t('Share links do not work on this copy of the app'));

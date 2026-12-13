@@ -96,7 +96,8 @@ export interface State {
   /** The library entry being edited; null for a built-in example not yet changed. */
   current: string | null;
   /** Opened from a share link: watch only, until saved as a copy. `by` is who shared it. */
-  viewer: { by: string } | null;
+  /** Watching someone's experiment: from a share link, or from the gallery (owner set). */
+  viewer: { by: string; owner?: string } | null;
 }
 
 export const ZOOM_MIN = 1;
@@ -395,7 +396,7 @@ class Store {
   }
 
   /** Open an experiment on the bench, with a fresh history. */
-  open(exp: Experiment, current: string | null, viewer: { by: string } | null = null) {
+  open(exp: Experiment, current: string | null, viewer: State['viewer'] = null) {
     flushSave();
     saved = exp;
     this.set({

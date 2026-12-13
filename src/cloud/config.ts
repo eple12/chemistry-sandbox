@@ -16,3 +16,6 @@ export const firebaseConfig: {
   messagingSenderId: '378916324934',
   appId: '1:378916324934:web:f34b98a05325881e4e6c47',
 };
+
+/** The CREATER: the one account above every rank. firestore.rules names the same id. */
+export const CREATOR_UID = 'p2UO2FMhSPSfLdNNCptE6Tofrxt1';

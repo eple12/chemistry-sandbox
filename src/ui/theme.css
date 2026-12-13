@@ -1831,3 +1831,73 @@ html:lang(ko) body {
   flex-wrap: nowrap;
   gap: calc(var(--p) * 3);
 }
+
+/* rank badges: a coloured plate, white capitals */
+.rank {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--p) * 1);
+  flex: none;
+  height: calc(var(--p) * 9);
+  padding: 0 calc(var(--p) * 2);
+  font-family: Galmuri7, Galmuri9, monospace;
+  font-size: calc(var(--p) * 8);
+  line-height: 1;
+  color: #fff;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.rank.creator {
+  background: #2f9e55;
+}
+.rank.admin {
+  background: #c43b3b;
+}
+.rank.verified {
+  background: #2f5fc4;
+}
+.rank .crown {
+  width: calc(var(--p) * 7);
+  height: calc(var(--p) * 4);
+  image-rendering: pixelated;
+}
+.account .who .rank {
+  margin-left: calc(var(--p) * 2);
+}
+.byline {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--p) * 3);
+  min-width: 0;
+}
+.mnote {
+  margin: 0 0 calc(var(--p) * 6);
+}
+.mhead .find {
+  margin-left: auto;
+  width: calc(var(--p) * 90);
+}
+.plist {
+  display: flex;
+  flex-direction: column;
+  max-width: calc(var(--p) * 360);
+  border-top: var(--p) solid var(--c-line);
+}
+.prow {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--p) * 4);
+  padding: calc(var(--p) * 3) calc(var(--p) * 2);
+  border-bottom: var(--p) solid var(--c-line);
+  min-width: 0;
+}
+.prow .pname {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.prow .spacer {
+  flex: 1;
+}
+.viewing .rank {
+  margin-left: calc(var(--p) * 3);
+}

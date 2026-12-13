@@ -6,6 +6,7 @@ import { exportExperiment, readExperimentFile } from './files';
 import { library } from '../model/library';
 import { Icon, IconButton } from './parts';
 import { canShare, SharePop } from './Menu';
+import { RankBadge, useRanks } from './Gallery';
 import { useCloud } from '../cloud/cloud';
 import { leaveToMenu } from '../model/thumb';
 import { setSheet, useLayout, useSheet } from './layout';
@@ -43,7 +44,14 @@ export function TopBar() {
         <span className="title static fit">{title}</span>
         <span className="viewing">
           <Icon name="eye" />
-          <span className="fit">{viewer.by ? t('Shared by {name}, view only', { name: viewer.by }) : t('View only')}</span>
+          {viewer.owner !== undefined ? (
+            <>
+              <span className="fit">{t('In the gallery, by {name}', { name: viewer.by })}</span>
+              <OwnerBadge uid={viewer.owner} />
+            </>
+          ) : (
+            <span className="fit">{viewer.by ? t('Shared by {name}, view only', { name: viewer.by }) : t('View only')}</span>
+          )}
         </span>
         <button
           className="tbtn primary"
@@ -208,4 +216,8 @@ function MenuRow({ icon, label, onClick, disabled }: { icon: IconName; label: st
       <span>{label}</span>
     </button>
   );
+}
+
+function OwnerBadge({ uid }: { uid: string }) {
+  return <RankBadge rank={useRanks()(uid)} />;
 }

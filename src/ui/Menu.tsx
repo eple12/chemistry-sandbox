@@ -8,26 +8,21 @@ import { newExperiment, timeline } from '../sim/timeline';
 import { exportExperiment, readExperimentFile } from './files';
 import { Icon, IconButton, FullscreenButton } from './parts';
 import { APP_NAME } from './Splash';
+import { scenes, when } from './when';
+import { GalleryView, MembersView, PostPop, RankBadge } from './Gallery';
+import { canManage, canPost } from '../cloud/gallery';
 import { getLang, setLang, t as tr, type Lang } from '../i18n';
 import { cloudState, share, signIn, signOut, syncNow, unshare, useCloud } from '../cloud/cloud';
 
-/** 'all', or a folder id. */
+/** 'all', a folder id, or 'gallery' / 'members'. */
 type Place = string;
+const GALLERY = 'gallery';
+const MEMBERS = 'members';
+/** Back from an experiment, the menu shows where it was. */
+let lastPlace: Place = 'all';
 
 const useLibrary = () => useSyncExternalStore(library.subscribe, library.get);
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-function when(t: number) {
-  const d = new Date(t);
-  const now = new Date();
-  if (d.toDateString() === now.toDateString()) return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
-  const ko = getLang() === 'ko';
-  const day = ko ? `${d.getMonth() + 1}월 ${d.getDate()}일` : `${MONTHS[d.getMonth()]} ${d.getDate()}`;
-  if (d.getFullYear() === now.getFullYear()) return day;
-  return ko ? `${d.getFullYear()}년 ${day}` : `${day} ${d.getFullYear()}`;
-}
-
-const scenes = (n: number) => tr(n === 1 ? '{n} scene' : '{n} scenes', { n });
 
 /** A blank experiment, named in the interface language. */
 const blank = () => {
@@ -173,26 +168,28 @@ function Card({ e, folders }: { e: Entry; folders: { id: string; name: string }[
   const [moving, setMoving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [posting, setPosting] = useState(false);
   const cloud = useCloud();
   const ref = useRef<HTMLDivElement>(null);
   const pic = library.thumb(e.id);
   // a click elsewhere closes the folder list and the delete question
   useEffect(() => {
-    if (!moving && !deleting && !sharing) return;
+    if (!moving && !deleting && !sharing && !posting) return;
     const away = (ev: PointerEvent) => {
       if (!ref.current?.contains(ev.target as Node)) {
         setMoving(false);
         setDeleting(false);
         setSharing(false);
+        setPosting(false);
       }
     };
     window.addEventListener('pointerdown', away);
     return () => window.removeEventListener('pointerdown', away);
-  }, [moving, deleting, sharing]);
+  }, [moving, deleting, sharing, posting]);
   return (
     <div
       ref={ref}
-      className={'card' + (moving || deleting || sharing ? ' held' : '')}
+      className={'card' + (moving || deleting || sharing || posting ? ' held' : '')}
       draggable={!renaming}
       onDragStart={(ev) => {
         ev.dataTransfer.setData('text/x-experiment', e.id);
@@ -240,9 +237,11 @@ function Card({ e, folders }: { e: Entry; folders: { id: string; name: string }[
           }}
         />
         {cloud.on && <IconButton icon="link" tip={tr('Share link')} onClick={() => canShare() && setSharing(true)} />}
+        {cloud.rank && canPost() && <IconButton icon="gallery" tip={tr('Post to the gallery')} onClick={() => setPosting(true)} />}
         <IconButton icon="trash" tip={tr('Delete')} onClick={() => setDeleting(true)} />
       </div>
       {sharing && <SharePop id={e.id} onClose={() => setSharing(false)} />}
+      {posting && <PostPop id={e.id} onClose={() => setPosting(false)} />}
       {moving && (
         <div className="cpop" onClick={(ev) => ev.stopPropagation()}>
           {[{ id: '', name: tr('No folder') }, ...folders].map((f) => (
@@ -330,6 +329,7 @@ function Account() {
       <div className="who">
         <Icon name="user" />
         <span className="fname">{c.user.name}</span>
+        <RankBadge rank={c.rank} />
       </div>
       <div className="sync">
         <Icon name="cloud" off={c.busy} />
@@ -368,15 +368,21 @@ export function Menu() {
     }, 120);
     return () => clearTimeout(t);
   });
-  const [place, setPlace] = useState<Place>('all');
+  const cloud = useCloud();
+  const [place, pick] = useState<Place>(lastPlace);
+  const setPlace = (p: Place) => {
+    lastPlace = p;
+    pick(p);
+  };
+  const browsing = place === GALLERY || (place === MEMBERS && canManage());
   const [renaming, setRenaming] = useState(false);
   const [dropping, setDropping] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const folder = folders.find((f) => f.id === place) ?? null;
   // a folder removed elsewhere falls back to everything
   useEffect(() => {
-    if (place !== 'all' && !folder) setPlace('all');
-  }, [place, folder]);
+    if (place !== 'all' && !folder && !browsing) setPlace('all');
+  });
   const shown = items.filter((e) => place === 'all' || e.folder === place).sort((a, b) => b.updated - a.updated);
   const here = folder ? folder.id : null;
 
@@ -438,6 +444,23 @@ export function Menu() {
             <span className="fname">{tr('New folder')}</span>
           </button>
         </div>
+        {cloud.on && (
+          <>
+            <div className="sub">{tr('Public')}</div>
+            <div className="folders">
+              <button className={'fitem' + (place === GALLERY ? ' on' : '')} onClick={() => setPlace(GALLERY)}>
+                <Icon name="gallery" />
+                <span className="fname">{tr('Gallery')}</span>
+              </button>
+              {canManage() && (
+                <button className={'fitem' + (place === MEMBERS ? ' on' : '')} onClick={() => setPlace(MEMBERS)}>
+                  <Icon name="members" />
+                  <span className="fname">{tr('Members')}</span>
+                </button>
+              )}
+            </div>
+          </>
+        )}
         <div className="spacer" />
         <Account />
         <div className="langs">
@@ -455,6 +478,8 @@ export function Menu() {
       </aside>
 
       <main className="mmain">
+        {place === GALLERY && <GalleryView />}
+        {place === MEMBERS && browsing && <MembersView />}
         {place === 'all' && (
           <section>
             <div className="mhead">
@@ -465,6 +490,7 @@ export function Menu() {
             </div>
           </section>
         )}
+        {!browsing && (
         <section>
           <div className="mhead">
             {folder && renaming ? (
@@ -516,6 +542,7 @@ export function Menu() {
             </button>
           </div>
         </section>
+        )}
       </main>
       <footer className="status">
         {notice && <span className={'cell ' + (ok ? 'accent' : 'warn')}>{notice}</span>}

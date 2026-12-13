@@ -4,13 +4,16 @@ import { useSyncExternalStore } from 'react';
 import { library } from '../model/library';
 import { checkExperiment } from '../sim/validate';
 import type { Experiment } from '../sim/timeline';
-import { firebaseConfig } from './config';
+import { CREATOR_UID, firebaseConfig } from './config';
 import { MAX_DATA, merge, outgoing, type Remote, type RemoteFolders, type RemoteItem } from './sync';
 
 export interface CloudUser {
   uid: string;
   name: string;
 }
+
+/** What an account may do in the gallery. The CREATER is one account; the others are given. */
+export type Rank = 'creator' | 'admin' | 'verified';
 
 export interface CloudState {
   /** A Firebase project is set up for this site. */
@@ -22,9 +25,11 @@ export interface CloudState {
   busy: boolean;
   /** The last sync failed (offline, or refused). */
   failed: boolean;
+  /** The signed-in account's rank, live. */
+  rank: Rank | null;
 }
 
-let state: CloudState = { on: !!firebaseConfig, user: null, checking: false, busy: false, failed: false };
+let state: CloudState = { on: !!firebaseConfig, user: null, checking: false, busy: false, failed: false, rank: null };
 const listeners = new Set<() => void>();
 const set = (p: Partial<CloudState>) => {
   state = { ...state, ...p };
@@ -35,6 +40,8 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 export const cloudState = () => state;
+/** Development only: pretend to be signed in, to look at the screens. */
+export const devCloud = (p: Partial<CloudState>) => import.meta.env.DEV && set(p);
 export const useCloud = () => useSyncExternalStore(subscribe, cloudState);
 
 /** Remembered so a returning user is signed back in without a click; nobody else loads Firebase. */
@@ -51,7 +58,7 @@ async function load() {
   return { auth, fs, a: auth.getAuth(app), db: fs.getFirestore(app) };
 }
 
-const firebase = () => {
+export const firebase = () => {
   if (!firebaseConfig) return Promise.reject(new Error('no cloud'));
   fb ??= load();
   return fb;
@@ -116,8 +123,31 @@ async function flush() {
   }
 }
 
+// ---- who is signed in, and their rank ----
+
+let stopRank: (() => void) | null = null;
+async function watchRank(user: CloudUser) {
+  const { fs, db } = await firebase();
+  // listed so a rank can be given to them
+  fs.setDoc(fs.doc(db, 'people', user.uid), { name: user.name.slice(0, 80), seen: Date.now() }).catch(() => {});
+  stopRank?.();
+  if (user.uid === CREATOR_UID) {
+    set({ rank: 'creator' });
+    return;
+  }
+  stopRank = fs.onSnapshot(
+    fs.doc(db, 'ranks', user.uid),
+    (d) => {
+      const r = d.exists() ? (d.data() as { rank?: unknown }).rank : null;
+      set({ rank: r === 'admin' || r === 'verified' ? r : null });
+    },
+    () => set({ rank: null }),
+  );
+}
+
 async function start(user: CloudUser) {
   set({ user, busy: true, failed: false });
+  void watchRank(user).catch(() => {});
   try {
     await merge(library, remoteFor(await firebase(), user.uid));
     set({ failed: false });
@@ -139,7 +169,9 @@ function stop() {
   clearTimeout(timer);
   pending.clear();
   foldersPending = false;
-  set({ user: null, busy: false, failed: false });
+  stopRank?.();
+  stopRank = null;
+  set({ user: null, busy: false, failed: false, rank: null });
 }
 
 let watching = false;

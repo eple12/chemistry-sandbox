@@ -19,7 +19,8 @@ resumeCloud();
 whenGlyphsLoad(() => store.set({ computed: store.get().computed + 1 }));
 
 // Handle for checks in the browser console during development.
-if (import.meta.env.DEV) import('./model/store').then((m) => Object.assign(window, { __store: m.store }));
+if (import.meta.env.DEV)
+  Promise.all([import('./model/store'), import('./cloud/cloud')]).then(([m, c]) => Object.assign(window, { __store: m.store, __cloud: c.devCloud }));
 
 // Leaving the page keeps the latest work and its picture.
 const keep = () => store.get().screen === 'editor' && saveThumb();
