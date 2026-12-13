@@ -174,6 +174,7 @@ Apparatus:
 | `wavelength(obj, nm)` | Spectrophotometer, 340 to 900 nm. |
 | `spectrum(obj, { scene?, t?, from?, to?, step? })` | `[{ nm, A }]`: the spectrum of what is in a spectrophotometer (against its blank), or of any container through 1 cm. |
 | `stir(obj, on = true)` | Hot plate stirrer. |
+| `stopper(obj, on = true)` | Beaker, flask, test tube or cylinder. Closed, gas it gives off stays inside (`contents.gasInsideML`, `contents.pressureAtm`) or goes on through a tube leading out; past 2.5 atm the stopper is blown out. |
 | `valve(obj, mLps)` | Burette, 0 to 2 mL/s. |
 | `tare(obj)` | Balance; or spectrophotometer, which takes the sample in it as the blank. |
 | `tube(from, to, as?)` | Gas tube from where gas forms to a vessel (it bubbles through), a gas syringe or a condenser. Returns its id. |

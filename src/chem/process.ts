@@ -334,7 +334,7 @@ function outgas(m: Mixture, dt: number, stir: boolean, gas: Record<string, numbe
 
 /** Gas bubbled in through a tube or from a cylinder: CO2, NH3 and soluble gases of the user's
  *  dissolve, the rest passes through. */
-function absorb(m: Mixture, gasIn: Record<string, number>, gas: Record<string, number>) {
+function absorb(m: Mixture, gasIn: Record<string, number>, gas: Record<string, number>, thru: Record<string, number>) {
   const V = aqueousL(m);
   for (const [g, n] of Object.entries(gasIn)) {
     const def = GASES[g];
@@ -354,7 +354,10 @@ function absorb(m: Mixture, gasIn: Record<string, number>, gas: Record<string, n
       take = Math.max(0, Math.min(n * 0.9, room));
       if (take > 0) addComps(m, { [def.comp]: 1 }, take);
     }
-    if (n - take > 0) gas[g] = (gas[g] ?? 0) + n - take;
+    if (n - take > 0) {
+      gas[g] = (gas[g] ?? 0) + n - take;
+      thru[g] = (thru[g] ?? 0) + n - take;
+    }
   }
 }
 
@@ -502,7 +505,9 @@ export function stepMixture(m: Mixture, env: StepEnv): StepOut {
     if (boilOff(m, C(), vapor)) m.boiling = true;
   }
 
-  if (env.gasIn) absorb(m, env.gasIn, gas);
+  // gas bubbled in that goes on through: it leaves with the rest, but was not given off here
+  const thru: Record<string, number> = {};
+  if (env.gasIn) absorb(m, env.gasIn, gas, thru);
   mixLiquids(m, dt, stir);
   solubility(m, dt, stir);
   let reacted = kinetics(m, dt, stir, gas);
@@ -537,7 +542,8 @@ export function stepMixture(m: Mixture, env: StepEnv): StepOut {
 
   let total = 0;
   for (const [g, n] of Object.entries(gas)) {
-    m.gasTotal[g] = (m.gasTotal[g] ?? 0) + n;
+    const made = n - (thru[g] ?? 0);
+    if (made > 1e-15) m.gasTotal[g] = (m.gasTotal[g] ?? 0) + made;
     total += n;
   }
   m.gasRate = total / dt;

@@ -13,7 +13,7 @@ import { setValue } from '../model/actions';
 import { labelOf, sizeOf } from '../model/labels';
 import { store, useStore, useWorld } from '../model/store';
 import type { Experiment } from '../sim/timeline';
-import { balanceText, buretteReading, probeReading, type Obj, type Op, type World } from '../sim/world';
+import { balanceText, buretteReading, POP_ATM, pressureAtm, probeReading, sealed, type Obj, type Op, type World } from '../sim/world';
 import { brix, instrumentReading, sampleOf, WAVE_DEFAULT, WAVE_MAX, WAVE_MIN } from '../sim/instruments';
 import { Spectrum } from './Spectrum';
 import { Formula } from './Formula';
@@ -112,6 +112,29 @@ function conc(c: number): [string, string] {
 
 const fix = (v: number, d: number) => (Math.abs(v) < 0.5 * 10 ** -d ? (0).toFixed(d) : v.toFixed(d));
 
+/** Open or stoppered: two chips, the one in force lit. Read only when viewing. */
+function StopperRow({ o }: { o: Obj }) {
+  const viewing = useStore((s) => !!s.viewer);
+  const closed = sealed(o);
+  const pick = (on: boolean) => on !== closed && setValue(o.id, 'stopper', on ? 1 : 0);
+  return (
+    <Row label={t('Stopper')}>
+      {viewing ? (
+        <span className="val wide">{t(closed ? 'Closed' : 'Open')}</span>
+      ) : (
+        <span className="pair">
+          <button className={'chip' + (!closed ? ' on' : '')} onClick={() => pick(false)}>
+            {t('Open')}
+          </button>
+          <button className={'chip' + (closed ? ' on' : '')} onClick={() => pick(true)}>
+            {t('Closed')}
+          </button>
+        </span>
+      )}
+    </Row>
+  );
+}
+
 function Contents({ o, mix }: { o: Obj; mix: Mixture }) {
   const mL = liquidML(mix);
   const sp = mL > 0.05 ? speciate(mix) : null;
@@ -123,11 +146,7 @@ function Contents({ o, mix }: { o: Obj; mix: Mixture }) {
     : [];
   // hide what would show as 0.0 mg
   const phases = Object.entries(mix.phases).filter(([id, p]) => p.n * (PHASES[id]?.M ?? 0) >= 5e-5);
-  const thru = mix.gasThru ?? {};
-  const gas = Object.entries(mix.gasTotal)
-    .map(([g, n]) => [g, n - (thru[g] ?? 0)] as const)
-    .filter(([, n]) => n > 1e-6);
-  const gasThru = Object.entries(thru).filter(([, n]) => n > 1e-6);
+  const gas = Object.entries(mix.gasTotal).filter(([, n]) => n > 1e-6);
   const brim = brimML(o.kind, o.variant);
   return (
     <>
@@ -145,6 +164,13 @@ function Contents({ o, mix }: { o: Obj; mix: Mixture }) {
           <Val v={Math.max(-1, Math.min(15, sp.pH)).toFixed(2)} />
         </Row>
       )}
+      {sealed(o) && (
+        <Row label={t('Pressure')}>
+          <Val v={pressureAtm(o).toFixed(2)} unit="atm" />
+        </Row>
+      )}
+      {sealed(o) && pressureAtm(o) > POP_ATM * 0.8 && <div className="row warn">{t('Stopper about to blow out')}</div>}
+      {o.popped !== undefined && !sealed(o) && <div className="row warn">{t('Stopper blown out at {t}', { t: clock(o.popped) })}</div>}
       {mix.boiling && <div className="row warn">{t('Boiling')}</div>}
       {mix.spilled > 0.05 && <div className="row warn">{t('Spilled {v} mL', { v: mix.spilled.toFixed(1) })}</div>}
       {mL > brim * 0.98 && brim > 0 && !mix.spilled && <div className="row warn">{t('Full')}</div>}
@@ -182,8 +208,8 @@ function Contents({ o, mix }: { o: Obj; mix: Mixture }) {
           </div>
         );
       })}
+      <GasRows title={t('Gas inside')} list={Object.entries(o.head ?? {}).filter(([, n]) => n > 1e-6)} />
       <GasRows title={t('Gas released')} list={gas} />
-      <GasRows title={t('Gas passed through')} list={gasThru} />
     </>
   );
 }
@@ -288,6 +314,7 @@ function Single({ w, o, exp }: { w: World; o: Obj; exp: Experiment }) {
           <Val v={String(v.glass)} unit="g" />
         </Row>
       ) : null}
+      {k.stoppable && <StopperRow o={o} />}
       {k.role === 'balance' && (
         <>
           <Row label={t('Reading')}>

@@ -599,6 +599,18 @@ input {
   top: calc(var(--p) * -6);
   bottom: calc(var(--p) * -6);
 }
+/* two chips for one choice, side by side */
+.pair {
+  display: flex;
+  gap: calc(var(--p) * 2);
+  margin-left: auto;
+}
+/* pan buttons of the zoomed timeline: held, they keep going */
+.tpan {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 /* timeline: op marks on top, rail, ticks and their times below */
 .scrub {
   touch-action: none;

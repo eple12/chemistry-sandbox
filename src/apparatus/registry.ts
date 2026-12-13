@@ -61,6 +61,8 @@ export interface Kind {
   cell?: number;
   /** Insulated, with a lid: little heat lost, no evaporation. */
   insulated?: boolean;
+  /** Takes a rubber stopper in its mouth. */
+  stoppable?: boolean;
 }
 
 /** Funnel tip height above the bench on a filter stand, mm. */
@@ -230,6 +232,7 @@ const funnel = (id: string, label: string, top: number, h: number, glass: number
 export const KINDS: Kind[] = [
   {
     id: 'beaker',
+    stoppable: true,
     name: 'Beaker',
     group: 'Glassware',
     role: 'container',
@@ -238,6 +241,7 @@ export const KINDS: Kind[] = [
   },
   {
     id: 'erlenmeyer',
+    stoppable: true,
     name: 'Erlenmeyer flask',
     group: 'Glassware',
     role: 'container',
@@ -246,6 +250,7 @@ export const KINDS: Kind[] = [
   },
   {
     id: 'roundflask',
+    stoppable: true,
     name: 'Round-bottom flask',
     group: 'Glassware',
     role: 'container',
@@ -254,6 +259,7 @@ export const KINDS: Kind[] = [
   },
   {
     id: 'testtube',
+    stoppable: true,
     name: 'Test tube',
     group: 'Glassware',
     role: 'container',
@@ -289,6 +295,7 @@ export const KINDS: Kind[] = [
   },
   {
     id: 'cylinder',
+    stoppable: true,
     name: 'Graduated cylinder',
     group: 'Volumetric',
     role: 'container',
@@ -297,6 +304,7 @@ export const KINDS: Kind[] = [
   },
   {
     id: 'volflask',
+    stoppable: true,
     name: 'Volumetric flask',
     group: 'Volumetric',
     role: 'container',

@@ -1,5 +1,5 @@
 // What a vessel holds, as rows like its properties panel, drawn beside it on the bench when the user asks for it.
-import { COMPONENTS, GASES, PHASES } from '../chem/data';
+import { COMPONENTS, GASES, MOLAR_GAS_ML, PHASES } from '../chem/data';
 import { liquidML, speciate, type Mixture } from '../chem/mixture';
 
 /** Concentration with a readable unit. */
@@ -11,8 +11,9 @@ export function concText(c: number): string {
 
 const nameOf = (k: string) => (COMPONENTS[k]?.label ? (PHASES[k + ':p']?.name ?? GASES[k]?.name ?? COMPONENTS[k].label!) : k);
 
-/** Water, then every dissolved species by concentration, then what has not dissolved: [name, amount] rows. */
-export function contentLines(mix: Mixture): [string, string][] {
+/** Water, then every dissolved species by concentration, then what has not dissolved, then the gas a
+ *  stopper holds over it: [name, amount] rows. */
+export function contentLines(mix: Mixture, head?: Record<string, number>): [string, string][] {
   const out: [string, string][] = [];
   const mL = liquidML(mix);
   const sp = mL > 0.05 ? speciate(mix) : null;
@@ -28,5 +29,6 @@ export function contentLines(mix: Mixture): [string, string][] {
     if (g < 5e-5) continue;
     out.push([id.startsWith('my:') && d ? d.name : (d?.formula ?? id), g < 0.01 ? (g * 1000).toFixed(1) + ' mg' : g.toFixed(2) + ' g']);
   }
+  for (const [g, n] of Object.entries(head ?? {})) if (n > 1e-6) out.push([(GASES[g]?.name ?? g) + '(g)', (n * MOLAR_GAS_ML).toFixed(1) + ' mL']);
   return out;
 }

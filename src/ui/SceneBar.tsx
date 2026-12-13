@@ -4,7 +4,7 @@ import { useLayout } from './layout';
 import { t as tr } from '../i18n';
 import { SPEEDS, store, useStore } from '../model/store';
 import { NumField } from './Inspector';
-import { clock, ConfirmButton, IconButton } from './parts';
+import { clock, ConfirmButton, Icon, IconButton } from './parts';
 import { cellsWidth, Num } from './Num';
 
 function SceneTab({ i, name, on }: { i: number; name: string; on: boolean }) {
@@ -199,6 +199,12 @@ function Scrubber() {
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
+  // move the zoomed window by a share of its width, earlier (-) or later (+)
+  const pan = (share: number) => {
+    const { v0, span, clampWin } = state.current;
+    setWin(clampWin(v0 + share * span, v0 + share * span + span));
+  };
+
   const seekAt = (clientX: number) => {
     const r = track.current!.getBoundingClientRect();
     const f = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
@@ -234,7 +240,7 @@ function Scrubber() {
   };
 
   return (
-    <div className="tline">
+    <div className={'tline' + (win ? ' zoomed' : '')}>
       <IconButton
         className="tzoom"
         icon="zoomOut"
@@ -242,6 +248,7 @@ function Scrubber() {
         disabled={!win}
         onClick={() => zoomAt(Math.min(Math.max(t, v0), v1), 2)}
       />
+      {win && <PanButton dir={-1} tip={tr('Earlier part')} pan={pan} />}
       <div
         className="scrub"
         ref={track}
@@ -345,6 +352,7 @@ function Scrubber() {
           />
         )}
       </div>
+      {win && <PanButton dir={1} tip={tr('Later part')} pan={pan} />}
       <IconButton
         className="tzoom"
         icon="zoomIn"
@@ -353,6 +361,40 @@ function Scrubber() {
         onClick={() => zoomAt(Math.min(Math.max(t, v0), v1), 0.5)}
       />
     </div>
+  );
+}
+
+/** Moves the zoomed timeline: a tap by half its width; held, it keeps going. */
+function PanButton({ dir, tip, pan }: { dir: -1 | 1; tip: string; pan: (share: number) => void }) {
+  const timer = useRef(0);
+  const stop = () => {
+    clearTimeout(timer.current);
+    clearInterval(timer.current);
+  };
+  useEffect(() => stop, []);
+  return (
+    <button
+      className="ibtn tpan"
+      data-tip={tip}
+      aria-label={tip}
+      onPointerDown={(e) => {
+        if (e.button) return;
+        e.preventDefault();
+        pan(dir * 0.5);
+        stop();
+        timer.current = window.setTimeout(() => {
+          timer.current = window.setInterval(() => pan(dir * 0.08), 40);
+        }, 350);
+      }}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') pan(dir * 0.5);
+      }}
+    >
+      <Icon name={dir < 0 ? 'prev' : 'next'} />
+    </button>
   );
 }
 

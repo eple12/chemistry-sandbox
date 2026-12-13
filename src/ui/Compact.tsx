@@ -2,7 +2,8 @@
 // and the hint while a tapped item waits to be placed.
 import { useEffect } from 'react';
 import { t } from '../i18n';
-import { deleteSelection, duplicateSelection, rotateSelection } from '../model/actions';
+import { deleteSelection, duplicateSelection, rotateSelection, setValue } from '../model/actions';
+import { sealed } from '../sim/world';
 import { store, useBusy, useStore, useWorld } from '../model/store';
 import { coarse, setSheet, useLayout, useSheet, type Sheet } from './layout';
 import { REAGENT } from '../chem/reagents';
@@ -89,11 +90,25 @@ export function SelBar() {
   const n = useStore((s) => s.selection.length);
   const viewing = useStore((s) => !!s.viewer);
   const busy = useStore((s) => !!s.spawn || !!s.drag);
+  const w = useWorld();
+  const sel = useStore((s) => s.selection);
+  // one vessel that takes a stopper: closed or opened from here
+  const one = sel.length === 1 ? w.objs[sel[0]] : undefined;
+  const stoppable = !!one && !!KIND[one.kind].stoppable;
+  const closed = !!one && sealed(one);
   if (layout !== 'narrow' || !n || viewing || busy) return null;
   return (
     <div className="selbar">
       <IconButton icon="rotate" tip={t('Rotate  R')} onClick={() => rotateSelection(store.world(), 1)} />
       <IconButton icon="duplicate" tip={t('Duplicate  Ctrl D')} onClick={() => duplicateSelection(store.world())} />
+      {stoppable && (
+        <IconButton
+          className={closed ? 'on' : undefined}
+          icon="stopper"
+          tip={t(closed ? 'Unstopper' : 'Put in stopper')}
+          onClick={() => setValue(one!.id, 'stopper', closed ? 0 : 1)}
+        />
+      )}
       <IconButton icon="trash" tip={t('Remove  Del')} onClick={() => deleteSelection(store.world())} />
       <IconButton icon="close" tip={t('Close')} onClick={() => store.set({ selection: [] })} />
     </div>

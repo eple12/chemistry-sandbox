@@ -44,6 +44,10 @@ export interface Obj {
   gasBy?: Record<string, number>;
   /** Condenser: distillate coming out, mL/s. */
   flow: number;
+  /** Stoppered vessel: gas held in it over the contents, mol by gas. */
+  head?: Record<string, number>;
+  /** When the stopper was blown out by the pressure, s. */
+  popped?: number;
 }
 
 export interface Link {
@@ -67,7 +71,14 @@ export const emptyWorld = (): World => ({ t: 0, objs: {}, links: {}, gasIn: {}, 
 
 export function cloneWorld(w: World): World {
   const objs: Record<number, Obj> = {};
-  for (const [k, o] of Object.entries(w.objs)) objs[+k] = { ...o, set: { ...o.set }, mix: o.mix ? cloneMixture(o.mix) : null, ...(o.gasBy ? { gasBy: { ...o.gasBy } } : {}) };
+  for (const [k, o] of Object.entries(w.objs))
+    objs[+k] = {
+      ...o,
+      set: { ...o.set },
+      mix: o.mix ? cloneMixture(o.mix) : null,
+      ...(o.gasBy ? { gasBy: { ...o.gasBy } } : {}),
+      ...(o.head ? { head: { ...o.head } } : {}),
+    };
   const gasIn: Record<number, Record<string, number>> = {};
   for (const [k, g] of Object.entries(w.gasIn)) gasIn[+k] = { ...g };
   return { t: w.t, objs, links: { ...w.links }, gasIn, failed: [...w.failed] };
@@ -269,6 +280,7 @@ function applyBody(w: World, op: OpBody): boolean {
       }
       if (!o?.mix) return false;
       const T = o.mix.T;
+      delete o.head;
       o.mix = emptyMixture();
       o.mix.T = T;
       return true;
@@ -331,6 +343,67 @@ export function buretteReading(o: Obj): number {
   return Math.max(0, nominal - (o.mix ? liquidML(o.mix) : 0));
 }
 
+// ---- stoppers ----
+
+/** Whether a stopper closes the vessel. */
+export const sealed = (o: Obj) => !!o.set.stopper && !!KIND[o.kind].stoppable;
+
+/** Total pressure a stopper holds before it is blown out, atm. */
+export const POP_ATM = 2.5;
+
+/** Room over the contents of a vessel, mL. */
+export function headSpaceML(o: Obj): number {
+  const m = o.mix;
+  return Math.max(0.5, brimML(o.kind, o.variant) - (m ? liquidML(m) + solidML(m) : 0));
+}
+
+/** Pressure in a stoppered vessel, atm: the air shut in at room temperature, warmed or cooled with
+ *  the contents, and the gas held over them. An open vessel is at 1 atm. */
+export function pressureAtm(o: Obj): number {
+  if (!sealed(o)) return 1;
+  const T = o.mix?.T ?? T_ROOM;
+  let n = 0;
+  for (const v of Object.values(o.head ?? {})) n += v;
+  return T / T_ROOM + (n * 0.082057 * T) / (headSpaceML(o) / 1000);
+}
+
+/** A stoppered vessel with no tube leading out keeps what leaves its contents: gas stays over
+ *  them and vapour runs back down. With a tube out, what it holds goes on through the tube; opened,
+ *  it goes into the room. Too much pressure blows the stopper out. */
+function trap(w: World, o: Obj, gasOut: Record<number, Record<string, number>>, vaporOut: Record<number, { H2O: number; EtOH: number }>) {
+  const outlet = Object.values(w.links).some((l) => l.a === o.id && w.objs[l.b]);
+  if (!sealed(o)) {
+    delete o.head;
+    return;
+  }
+  if (outlet) {
+    if (!o.head) return;
+    const g = (gasOut[o.id] ??= {});
+    for (const [k, v] of Object.entries(o.head)) g[k] = (g[k] ?? 0) + v;
+    delete o.head;
+    return;
+  }
+  const g = gasOut[o.id];
+  if (g)
+    for (const [k, v] of Object.entries(g)) {
+      if (!(v > 0)) continue;
+      o.head ??= {};
+      o.head[k] = (o.head[k] ?? 0) + v;
+    }
+  delete gasOut[o.id];
+  const v = vaporOut[o.id];
+  if (v && o.mix) {
+    o.mix.water += v.H2O;
+    if (v.EtOH > 0) o.mix.aq.EtOH = (o.mix.aq.EtOH ?? 0) + v.EtOH;
+    delete vaporOut[o.id];
+  }
+  if (pressureAtm(o) > POP_ATM) {
+    o.set.stopper = 0;
+    o.popped = w.t;
+    delete o.head;
+  }
+}
+
 // ---- time step ----
 
 const H_AIR = 0.0015; // W/(cm² K)
@@ -377,6 +450,7 @@ export function stepWorld(w: World, dt = DT, reactions?: readonly CustomReaction
       // gas piped into an empty vessel goes on through it, or out into the room
       if (w.gasIn[o.id]) gasOut[o.id] = w.gasIn[o.id];
       delete w.gasIn[o.id];
+      trap(w, o, gasOut, vaporOut);
       continue;
     }
     const insulated = !!KIND[o.kind].insulated;
@@ -388,7 +462,7 @@ export function stepWorld(w: World, dt = DT, reactions?: readonly CustomReaction
       heatW: plate ? G * (plate.plateT - o.mix.T) : 0,
       hA: H_AIR * areaCm2 * (insulated ? 0.04 : 1),
       Tamb: T_ROOM,
-      topArea: insulated || KIND[o.kind].cell ? 0 : (Math.PI * rIn * rIn) / 100,
+      topArea: insulated || KIND[o.kind].cell || sealed(o) ? 0 : (Math.PI * rIn * rIn) / 100,
       Cvessel: vesselC(o),
       gasIn: w.gasIn[o.id],
       reactions,
@@ -398,6 +472,7 @@ export function stepWorld(w: World, dt = DT, reactions?: readonly CustomReaction
     vaporOut[o.id] = out.vapor;
     delete w.gasIn[o.id];
     gasOut[o.id] = out.gas;
+    trap(w, o, gasOut, vaporOut);
     // overflow
     const brim = brimML(o.kind, o.variant);
     const now = liquidML(o.mix);

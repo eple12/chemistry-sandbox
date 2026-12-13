@@ -30,7 +30,9 @@ import {
   benchFree,
   buretteReading,
   DT,
+  pressureAtm,
   probeReading,
+  sealed,
   type Obj,
   type OpBody,
   type Rot,
@@ -101,6 +103,11 @@ export interface Contents {
   undissolved: { phase: string; name: string; formula: string; g: number }[];
   /** Gas given off so far, mL at 25 °C. */
   gasReleasedML: Record<string, number>;
+  /** Stoppered: gas held over the contents, mL at 25 °C and 1 atm, and the pressure inside, atm. */
+  gasInsideML?: Record<string, number>;
+  pressureAtm?: number;
+  /** When the pressure blew the stopper out, s. */
+  stopperPoppedAt?: number;
 }
 
 export interface ObjectState {
@@ -467,6 +474,14 @@ export class Lab {
     if (!s) throw new LabError(`There is no sample in ${this.nameOf(ob.id)}.`);
     const blank = ob.kind === 'spectro' ? (ob.set.tare ?? 0) : 0;
     return spectrum(s.mix, s.pathCm, o.from ?? 380, o.to ?? 780, o.step ?? 5).map((p) => ({ nm: p.nm, A: Math.round((p.A - blank) * 1e4) / 1e4 }));
+  }
+
+  /** Close a vessel with a rubber stopper, or open it. Closed, the gas it gives off stays in it (or goes
+   *  on through a tube leading out); too much pressure blows the stopper out. */
+  stopper(ref: Ref, on = true): this {
+    const ob = this.objAt(this.world(), ref);
+    if (!KIND[ob.kind].stoppable) throw new LabError(`${this.nameOf(ob.id)} takes no stopper.`, 'Beakers, flasks, test tubes and cylinders do.');
+    return this.setting(ob.id, 'stopper', on ? 1 : 0);
   }
 
   stir(ref: Ref, on = true): this {
@@ -936,6 +951,11 @@ function contentsOf(o: Obj): Contents {
       .map(([id, p]) => ({ phase: id, name: PHASES[id]?.name ?? id, formula: PHASES[id]?.formula ?? id, g: Number((p.n * (PHASES[id]?.M ?? 0)).toPrecision(4)) }))
       .filter((p) => p.g >= 1e-5),
     gasReleasedML: Object.fromEntries(Object.entries(m.gasTotal).filter(([, n]) => n > 1e-7).map(([g, n]) => [g, r3(n * MOLAR_GAS_ML)])),
+    ...(sealed(o) && {
+      gasInsideML: Object.fromEntries(Object.entries(o.head ?? {}).map(([g, n]) => [g, r3(n * MOLAR_GAS_ML)])),
+      pressureAtm: r3(pressureAtm(o)),
+    }),
+    ...(o.popped !== undefined && { stopperPoppedAt: o.popped }),
   };
 }
 

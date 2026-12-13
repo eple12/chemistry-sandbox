@@ -100,3 +100,52 @@ describe('gases of your own', () => {
     expect(back!.reactions![0].right[0].sp).toBe('g:' + cl);
   });
 });
+
+describe('stoppered vessels', () => {
+  it('keep the gas put into them, and let it go when opened', () => {
+    const lab = new Lab();
+    lab.place('erlenmeyer', { variant: 250, as: 'f' });
+    lab.place('erlenmeyer', { variant: 250, as: 'open' });
+    lab.add('f', 'water', 50).stopper('f');
+    lab.wait(1).add('f', 'gas:H2', 40).add('open', 'gas:H2', 40);
+    lab.sceneInfo({ length: 20 });
+    const f = lab.read('f', { t: 10 }).contents!;
+    expect(f.gasInsideML!.H2).toBeCloseTo(40, 0);
+    // 40 mL more gas in the ~220 mL over the water
+    expect(f.pressureAtm!).toBeGreaterThan(1.15);
+    expect(f.pressureAtm!).toBeLessThan(1.25);
+    expect(lab.read('open', { t: 10 }).contents!.gasInsideML).toBeUndefined();
+    lab.at(12).stopper('f', false);
+    expect(lab.read('f', { t: 15 }).contents!.gasInsideML).toBeUndefined();
+  });
+
+  it('send what they hold on through a tube leading out', () => {
+    const lab = new Lab();
+    lab.place('erlenmeyer', { as: 'f' });
+    lab.place('syringe', { as: 's' });
+    lab.stopper('f');
+    lab.wait(1).add('f', 'gas:H2', 30);
+    lab.at(5).tube('f', 's');
+    lab.sceneInfo({ length: 10 });
+    expect(lab.read('f', { t: 4 }).contents!.gasInsideML!.H2).toBeCloseTo(30, 0);
+    expect(syringe(lab)).toBeCloseTo(30, 0);
+  });
+
+  it('lose no water to the air, and blow the stopper out when the pressure is too high', () => {
+    const lab = new Lab();
+    lab.place('hotplate', { as: 'hp' });
+    lab.place('erlenmeyer', { on: 'hp', as: 'f' });
+    lab.place('beaker', { as: 'gas' });
+    lab.add('f', 'water', 50).stopper('f');
+    lab.heat('hp', 90);
+    lab.sceneInfo({ length: 300 });
+    expect(lab.read('f', { t: 299 }).contents!.waterML).toBeCloseTo(50, 1);
+    // a lot of hydrogen into a small closed tube
+    lab.stopper('gas');
+    lab.at(10).add('gas', 'gas:H2', 1000);
+    const g = lab.read('gas', { t: 20 }).contents!;
+    expect(g.stopperPoppedAt).toBeGreaterThan(9);
+    expect(g.gasInsideML).toBeUndefined();
+    expect(lab.read('gas', { t: 20 }).settings.stopper).toBe(0);
+  });
+});

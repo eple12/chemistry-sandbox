@@ -336,7 +336,14 @@ export function drawObject(r: Raster, o: DrawInput): Drawn {
       drawCylinder(r, sx, by - g.rows + 2, ba, bh, RUBBER, o.id);
       ellipse(r, sx, by - g.rows + 2 - bh, ba, rampAt(RUBBER, 3), o.id);
     }
-    const mouthY = by - g.rows;
+    let mouthY = by - g.rows;
+    if (o.set.stopper && k.stoppable) {
+      // a rubber stopper: pushed into the mouth, its top standing proud of the rim
+      const ia = g.inner[g.rows - 1];
+      const h = Math.max(3, Math.round(Math.min(ia * 0.55, 9 * s)));
+      drawCylinder(r, sx, mouthY + 1, ia + 0.8, h, RUBBER, o.id);
+      mouthY -= h;
+    }
     const out: Drawn = {
       mouth: [sx, mouthY],
       floor: [sx, by - g.floorRow - 1],

@@ -367,7 +367,7 @@ export function renderBoard(r: Raster, s: State, w: World) {
     const b = frame.boxes.get(id);
     const o = w.objs[id];
     if (!b || !o?.mix) continue;
-    drawRowsBox(r, b.x1 + 7, b.y0 + 2, contentLines(o.mix), UI.text, UI.text, UI.panelHi, UI.line);
+    drawRowsBox(r, b.x1 + 7, b.y0 + 2, contentLines(o.mix, o.head), UI.text, UI.text, UI.panelHi, UI.line);
   }
 
   // played through: each step speaks from the object it acts on, for a few seconds of watching
