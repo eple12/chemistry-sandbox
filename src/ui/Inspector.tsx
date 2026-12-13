@@ -443,7 +443,7 @@ function SceneList({ exp }: { exp: Experiment }) {
       {exp.scenes.map((sc, i) => (
         <div
           key={sc.id}
-          className={'step' + (i === si ? ' now' : i > si ? ' later' : '')}
+          className={'step scene' + (i === si ? ' now' : i > si ? ' later' : '')}
           onClick={() => {
             store.set({ playing: false });
             store.seekWhole(starts[i]);

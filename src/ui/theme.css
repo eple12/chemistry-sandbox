@@ -1451,8 +1451,10 @@ html:lang(ko) body {
 .touch .srow.play {
   height: calc(var(--p) * 24);
 }
-.touch .stab {
+.touch .stab,
+.touch .srow > .chip {
   height: calc(var(--p) * 18);
+  line-height: calc(var(--p) * 16);
 }
 .touch .tabs {
   height: calc(var(--p) * 20);
@@ -1462,6 +1464,15 @@ html:lang(ko) body {
 }
 .touch .tbtn {
   height: calc(var(--p) * 20);
+}
+/* except where a button keeps level with what is beside it: a number field, the top bar */
+.touch .tbtn.sign {
+  height: calc(var(--p) * 15);
+}
+.touch .top .tbtn {
+  height: calc(var(--p) * 15);
+  margin-top: 0;
+  align-self: center;
 }
 .touch .mrow {
   height: calc(var(--p) * 24);
@@ -2232,6 +2243,11 @@ html:lang(ko) body {
   border-color: var(--c-accent);
 }
 /* played through: the scene playing now */
+/* a scene of the whole experiment: the bar that marks the one playing stands in its own margin,
+   clear of the scene's number */
+.step.scene {
+  padding-left: calc(var(--p) * 5);
+}
 .step.now {
   box-shadow: inset calc(var(--p) * 2) 0 0 var(--c-accent);
 }
@@ -2242,12 +2258,18 @@ html:lang(ko) body {
   white-space: pre-wrap;
 }
 /* where one scene gives way to the next */
+/* where one scene ends and the next begins: a notch across the track, clear of the time labels under it
+   and seen on the played part too */
 .scrub .sbound {
   position: absolute;
-  top: calc(var(--p) * 1);
-  bottom: calc(var(--p) * 1);
-  width: var(--p);
-  background: var(--c-accent);
+  top: calc(var(--p) * 4);
+  height: calc(var(--p) * 8);
+  width: calc(var(--p) * 2);
+  margin-left: calc(var(--p) * -1);
+  background: var(--c-line);
+  box-shadow:
+    calc(var(--p) * -1) 0 0 var(--c-panel),
+    var(--p) 0 0 var(--c-panel);
 }
 
 /* ---- tidy-ups ---- */
@@ -2392,8 +2414,8 @@ html:lang(ko) body {
   margin: calc(var(--p) * 2) 0;
   background: var(--c-lineSoft);
 }
-/* a card's lists stay inside it on a narrow screen */
-[data-layout='narrow'] .cpop {
+/* a card's lists stay inside it on a narrow screen (only a card's: the top bar's menus keep their own place) */
+[data-layout='narrow'] .card > .cpop {
   left: calc(var(--p) * 2);
   right: calc(var(--p) * 2);
   min-width: 0;
