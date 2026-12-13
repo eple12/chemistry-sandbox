@@ -2472,6 +2472,14 @@ html:lang(ko) body {
 .mbtn.report .icon {
   flex: none;
 }
+.rlabel {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.5em;
+}
+.rlabel > span {
+  white-space: nowrap;
+}
 .fbkind .tbtn {
   margin-top: 0;
 }

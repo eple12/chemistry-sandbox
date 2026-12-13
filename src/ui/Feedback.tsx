@@ -29,15 +29,15 @@ export const useUnread = () => useSyncExternalStore(subscribeUnread, unreadCount
  *  an idea what it is and what it is for. */
 const FIELDS: Record<FeedbackKind, { title: string; what: [string, string]; how: [string, string]; expect?: [string, string] }> = {
   bug: {
-    title: 'For example: the liquid is gone after moving a beaker',
-    what: ['What happened', 'What you saw, with the apparatus and chemicals in it'],
-    how: ['How to make it happen again', '1. Open a new experiment\n2. Place a 250 mL beaker\n3. ...'],
-    expect: ['What should have happened', 'Optional'],
+    title: 'e.g. Solution lost when a beaker is moved',
+    what: ['Symptom', 'Apparatus, chemicals, result on screen'],
+    how: ['Steps to reproduce', '1. New experiment\n2. 250 mL beaker\n3. ...'],
+    expect: ['Expected result', 'Optional'],
   },
   idea: {
-    title: 'For example: titrate with a burette',
-    what: ['The feature you want', 'What it should do, and how it would work on screen'],
-    how: ['What you would use it for', 'The experiment or the moment it is needed in'],
+    title: 'e.g. Burette titration',
+    what: ['Requested feature', 'Behaviour, screen layout'],
+    how: ['Purpose', 'Experiment, situation'],
   },
 };
 
@@ -72,7 +72,7 @@ function Need({ v, min, tried }: { v: string; min: number; tried: boolean }) {
   const n = v.trim().length;
   // said once writing has begun, or after a try to send: not over an empty form
   if (!min || n >= min || (!n && !tried)) return null;
-  return <span className="dim need">{tr('{n} more characters', { n: min - n })}</span>;
+  return <span className="dim need">{tr('{n} characters short', { n: min - n })}</span>;
 }
 
 export function FeedbackView() {
@@ -101,7 +101,7 @@ export function FeedbackView() {
     setSending(true);
     const ok = await sendFeedback(draft);
     setSending(false);
-    if (!ok) return store.say(tr('Could not send. Try again'));
+    if (!ok) return store.say(tr('Sending failed'));
     drafts[kind] = empty(kind);
     setDraftState(drafts[kind]);
     setTried(false);
@@ -147,7 +147,7 @@ export function FeedbackView() {
         </label>
       )}
       <div className="fbenv dim">
-        <span>{tr('Sent with it')}</span>
+        <span>{tr('Attached')}</span>
         <span className="fbenvv" title={deviceInfo()}>
           {deviceSummary(tr)}
         </span>
@@ -158,8 +158,7 @@ export function FeedbackView() {
             {tr(sending ? 'Sending' : 'Send')}
           </button>
         ) : (
-          <>
-            <button
+          <button
               className="tbtn primary"
               disabled={cloud.checking}
               onClick={async () => {
@@ -168,8 +167,6 @@ export function FeedbackView() {
             >
               {tr('Sign in to send')}
             </button>
-            <span className="dim">{tr('What you wrote stays here')}</span>
-          </>
         )}
       </div>
     </section>
@@ -251,7 +248,7 @@ export function InboxView() {
                   <p>{f.how}</p>
                   {f.kind === 'bug' && f.expect && (
                     <>
-                      <div className="sub">{tr('What should have happened')}</div>
+                      <div className="sub">{tr('Expected result')}</div>
                       <p>{f.expect}</p>
                     </>
                   )}
@@ -279,7 +276,7 @@ export function InboxView() {
                       label={tr('Delete')}
                       onConfirm={async () => {
                         if (await removeFeedback(f.id, f.read)) setItems((all) => all?.filter((x) => x.id !== f.id) ?? null);
-                        else store.say(tr('Could not delete'));
+                        else store.say(tr('Deleting failed'));
                       }}
                     />
                   </div>

@@ -555,7 +555,14 @@ export function Menu() {
         {cloud.on && !creator && (
           <button className={'mbtn report' + (place === FEEDBACK ? ' on' : '')} onClick={() => setPlace(FEEDBACK)}>
             <Icon name="flag" />
-            {tr('Report a bug or suggest an update')}
+            {/* when it must wrap, it wraps at the slash only */}
+            <span className="rlabel">
+              {tr('Report a bug or suggest an update')
+                .split(' / ')
+                .map((part, i, all) => (
+                  <span key={i}>{part + (i < all.length - 1 ? ' /' : '')}</span>
+                ))}
+            </span>
           </button>
         )}
         <div className="spacer" />
