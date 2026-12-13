@@ -27,6 +27,8 @@ export interface Component {
   weak?: { species: WeakSpecies[]; pKa: number[] };
   /** Light absorbance per RGB channel, L/(mol cm). */
   eps?: RGB;
+  /** A band past the red the eye does not see (spectrophotometer only): centre nm, L/(mol cm), half width nm. */
+  nir?: [number, number, number];
   /** Ammine complex: free ion share 1 / (1 + beta [NH3]^n). */
   ammine?: { n: number; beta: number; name: string; eps?: RGB };
   /** Hydroxo complex: M + n OH- = name, overall beta. Makes the hydroxide dissolve in excess base. */
@@ -56,7 +58,7 @@ export const COMPONENTS: Record<string, Component> = Object.fromEntries(
     C('Ag+', 107.87, 105.58, { ammine: { n: 2, beta: 1.7e7, name: 'Ag(NH3)2+' } }),
     // hydrolysis constants: Baes and Mesmer, The Hydrolysis of Cations (1976), 25 °C; copper from
     // Powell et al., Pure Appl. Chem. 79 (2007) 895, whose dimer brings 0.2 M CuSO4 to about pH 4
-    C('Cu2+', 63.55, 64.77, { hydrolysis: { pK: 7.95, name: 'CuOH+', dimer: { pK: 10.43, name: 'Cu2(OH)2 2+' } }, eps: [3.2, 0.42, 0.05], ammine: { n: 4, beta: 1.1e13, name: 'Cu(NH3)4 2+', eps: [42, 9, 0.4] } }),
+    C('Cu2+', 63.55, 64.77, { hydrolysis: { pK: 7.95, name: 'CuOH+', dimer: { pK: 10.43, name: 'Cu2(OH)2 2+' } }, eps: [3.2, 0.42, 0.05], nir: [810, 12, 130], ammine: { n: 4, beta: 1.1e13, name: 'Cu(NH3)4 2+', eps: [42, 9, 0.4] } }),
     // zincate and plumbite betas chosen so the hydroxides redissolve as in Baes and Mesmer
     C('Zn2+', 65.38, -153.89, { hydrolysis: { pK: 8.96, name: 'ZnOH+' }, ammine: { n: 4, beta: 2.9e9, name: 'Zn(NH3)4 2+' }, hydroxo: { n: 4, beta: 1e16, name: 'Zn(OH)4 2-' } }),
     C('Mg2+', 24.31, -466.85, { hydrolysis: { pK: 11.44, name: 'MgOH+' } }),
@@ -66,13 +68,13 @@ export const COMPONENTS: Record<string, Component> = Object.fromEntries(
     C('Fe3+', 55.85, -48.5, { hydrolysis: { pK: 2.19, name: 'FeOH 2+' }, eps: [0.06, 0.9, 7.5] }),
     C('Pb2+', 207.2, -1.7, { hydrolysis: { pK: 7.71, name: 'PbOH+' }, hydroxo: { n: 3, beta: 2.8e18, name: 'Pb(OH)3-' } }),
     C('Al3+', 26.98, -531, { hydrolysis: { pK: 4.97, name: 'AlOH 2+' }, hydroxo: { n: 4, beta: 1e33, name: 'Al(OH)4-' } }),
-    C('Ni2+', 58.69, -54, { hydrolysis: { pK: 9.86, name: 'NiOH+' }, eps: [2.2, 0.12, 1.4], ammine: { n: 6, beta: 3.1e8, name: 'Ni(NH3)6 2+', eps: [3.6, 4.6, 0.9] } }),
+    C('Ni2+', 58.69, -54, { hydrolysis: { pK: 9.86, name: 'NiOH+' }, eps: [2.2, 0.12, 1.4], nir: [720, 1.8, 60], ammine: { n: 6, beta: 3.1e8, name: 'Ni(NH3)6 2+', eps: [3.6, 4.6, 0.9] } }),
     C('Co2+', 58.93, -58.2, { hydrolysis: { pK: 9.65, name: 'CoOH+' }, eps: [0.25, 3.5, 0.9], ammine: { n: 6, beta: 1.3e5, name: 'Co(NH3)6 2+', eps: [0.6, 2.4, 1.2] } }),
     C('Mn2+', 54.94, -220.75, { hydrolysis: { pK: 10.59, name: 'MnOH+' } }),
     C('Cl-', 35.45, -167.16),
     C('Br-', 79.9, -121.55),
     C('I-', 126.9, -55.19),
-    C('NO3-', 62.0, -205.0),
+    C('NO3-', 62.0, -207.36),
     C('MnO4-', 118.94, -541.4, { eps: [260, 2300, 420] }),
     C('CrO4 2-', 115.99, -881.15, { eps: [0, 40, 450] }),
     C('Ac', 60.05, -485.76, {
@@ -187,6 +189,11 @@ export interface PhaseDef {
   ksp?: number;
   /** Ksp fitted to molar solubility (very soluble salts): no activity correction. */
   molarKsp?: boolean;
+  /** Measured solubility by temperature, [°C, g of anhydrous salt per 100 g water] (CRC): the Ksp
+   *  follows it, since one dissolution enthalpy cannot bend a curve for a saturated solution. */
+  solCurve?: readonly [number, number][];
+  /** Molar mass the solubility curve counts in, g/mol. */
+  solM?: number;
   /** Mixes with water in any ratio. */
   miscible?: boolean;
   /** Dissolution time constant in s, unstirred. */
@@ -206,7 +213,7 @@ export interface PhaseDef {
 }
 
 /** Ksp from a solubility in g per 100 g water, for a salt splitting into the given ion counts. */
-const kspFrom = (gPer100: number, M: number, counts: number[]) => {
+export const kspFrom = (gPer100: number, M: number, counts: number[]) => {
   const m = (gPer100 * 10) / M;
   return counts.reduce((k, n) => k * (n * m) ** n, 1);
 };
@@ -239,7 +246,21 @@ const soluble = (
   Manhydrous: number,
   color = 0xf2f2ee,
   extra: Partial<PhaseDef> = {},
-) => salt(id, name, formula, M, dHf, comps, ions, kspFrom(gPer100, Manhydrous, ions.map((i) => i[1])), color, { molarKsp: true, ...extra });
+) => salt(id, name, formula, M, dHf, comps, ions, kspFrom(gPer100, Manhydrous, ions.map((i) => i[1])), color, { molarKsp: true, solM: Manhydrous, ...extra, ...(SOL[id] ? { solCurve: SOL[id] } : {}) });
+
+/** Solubility, g anhydrous per 100 g water, by °C (CRC Handbook); the 25 °C point is the one above. */
+const SOL: Record<string, readonly [number, number][]> = {
+  NaCl: [[0, 35.7], [20, 35.9], [25, 36.0], [40, 36.4], [60, 37.1], [80, 38.0], [100, 39.2]],
+  KCl: [[0, 28.0], [20, 34.2], [25, 35.5], [40, 40.1], [60, 45.8], [80, 51.3], [100, 56.3]],
+  KNO3: [[0, 13.3], [20, 31.6], [25, 38], [40, 63.9], [60, 110], [80, 169], [100, 246]],
+  NH4NO3: [[0, 118], [20, 192], [25, 213], [40, 297], [60, 421], [80, 580], [100, 871]],
+  NH4Cl: [[0, 29.4], [20, 37.2], [25, 39.5], [40, 45.8], [60, 55.3], [80, 65.6], [100, 77.3]],
+  'CuSO4.5H2O': [[0, 14.3], [20, 20.7], [25, 22.0], [40, 28.5], [60, 40.0], [80, 55.0], [100, 75.4]],
+  KI: [[0, 128], [20, 144], [25, 148], [40, 162], [60, 176], [80, 192], [100, 206]],
+  AgNO3: [[0, 122], [20, 216], [25, 234], [40, 311], [60, 440], [80, 585], [100, 733]],
+  KMnO4: [[0, 2.8], [20, 6.4], [25, 7.6], [40, 12.6], [60, 22.1], [70, 28.0]],
+  Sucrose: [[0, 179], [20, 204], [25, 211], [40, 238], [60, 287], [80, 362], [100, 487]],
+};
 
 export const PHASES: Record<string, PhaseDef> = Object.fromEntries(
   [
@@ -283,7 +304,7 @@ export const PHASES: Record<string, PhaseDef> = Object.fromEntries(
     salt('BaCrO4', 'Barium chromate', 'BaCrO4', 253.32, -1446, { 'Ba2+': 1, 'CrO4 2-': 1 }, [['Ba2+', 1], ['CrO4 2-', 1]], 1.17e-10, 0xf0d840, { rho: 4.5 }),
     salt('CaCO3', 'Calcium carbonate', 'CaCO3', 100.09, -1206.92, { 'Ca2+': 1, CO3: 1, H: -2 }, [['Ca2+', 1], ['CO3 2-', 1]], 3.36e-9, 0xf4f2ec, { rho: 2.71, tau: 15, settle: 900 }),
     salt('CaSO4.2H2O', 'Calcium sulfate', 'CaSO4.2H2O', 172.17, -2022.63, { 'Ca2+': 1, SO4: 1, H2O: 2 }, [['Ca2+', 1], ['SO4 2-', 1]], 4.93e-5, 0xf4f4f0, { rho: 2.32 }),
-    salt('Ca(OH)2', 'Calcium hydroxide', 'Ca(OH)2', 74.09, -985.2, { 'Ca2+': 1, H2O: 2, H: -2 }, [['Ca2+', 1], ['OH-', 2]], 5.02e-6, 0xf6f6f2, { rho: 2.21 }),
+    salt('Ca(OH)2', 'Calcium hydroxide', 'Ca(OH)2', 74.09, -985.2, { 'Ca2+': 1, H2O: 2, H: -2 }, [['Ca2+', 1], ['OH-', 2]], 8.7e-6, 0xf6f6f2, { rho: 2.21 }), // fitted to the measured 0.020 M: the Davies model has no CaOH+ pair
     salt('Mg(OH)2', 'Magnesium hydroxide', 'Mg(OH)2', 58.32, -924.54, { 'Mg2+': 1, H2O: 2, H: -2 }, [['Mg2+', 1], ['OH-', 2]], 5.61e-12, 0xf4f4f2, { rho: 2.34 }),
     salt('MgCO3', 'Magnesium carbonate', 'MgCO3', 84.31, -1095.8, { 'Mg2+': 1, CO3: 1, H: -2 }, [['Mg2+', 1], ['CO3 2-', 1]], 6.82e-6, 0xf4f4f2, { rho: 2.96 }),
     salt('Cu(OH)2', 'Copper(II) hydroxide', 'Cu(OH)2', 97.56, -449.8, { 'Cu2+': 1, H2O: 2, H: -2 }, [['Cu2+', 1], ['OH-', 2]], 2.2e-20, 0x5aa8dc, {

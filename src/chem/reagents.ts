@@ -101,7 +101,7 @@ export const REAGENTS: Reagent[] = [
   R({ id: 'NaOH-1', name: 'Sodium hydroxide 1 M', label: 'NaOH 1 M', group: 'Solutions', unit: 'mL', amount: 25, swatch: 0xe6f0f6, make: solution([['NaOH', 1]]) }),
   R({ id: 'NH3-1', name: 'Ammonia solution 1 M', label: 'NH3 1 M', group: 'Solutions', unit: 'mL', amount: 25, swatch: 0xe6f0f6, make: solution([['NH3', 1]]) }),
   R({ id: 'NH3-6', name: 'Ammonia solution 6 M', label: 'NH3 6 M', group: 'Solutions', unit: 'mL', amount: 10, swatch: 0xe6f0f6, make: solution([['NH3', 6]]) }),
-  R({ id: 'limewater', name: 'Limewater (saturated)', label: 'Ca(OH)2 0.015 M', group: 'Solutions', unit: 'mL', amount: 25, swatch: 0xeef2f4, make: solution([['Ca(OH)2', 0.015]]) }),
+  R({ id: 'limewater', name: 'Limewater (saturated)', label: 'Ca(OH)2 0.020 M', group: 'Solutions', unit: 'mL', amount: 25, swatch: 0xeef2f4, make: solution([['Ca(OH)2', 0.02]]) }),
   R({ id: 'H2O2-3', name: 'Hydrogen peroxide 3%', label: 'H2O2 0.88 M', group: 'Solutions', unit: 'mL', amount: 25, swatch: 0xeef2f6, make: solution([['H2O2', 0.88]]) }),
   R({ id: 'NaCl-0.1', name: 'Sodium chloride 0.1 M', label: 'NaCl 0.1 M', group: 'Solutions', unit: 'mL', amount: 10, swatch: 0xe6f0f6, make: solution([['NaCl', 0.1]]) }),
   R({ id: 'AgNO3-0.1', name: 'Silver nitrate 0.1 M', label: 'AgNO3 0.1 M', group: 'Solutions', unit: 'mL', amount: 10, swatch: 0xe6f0f6, make: solution([['AgNO3', 0.1]]) }),

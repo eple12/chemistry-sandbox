@@ -265,7 +265,9 @@ export function runCustom(
     if (sp === undefined) sp = V > 0 ? speciate(m) : null;
     const freeH = sp ? sp.c['H+'] * sp.V : 0;
     const freeOH = sp ? sp.c['OH-'] * sp.V : 0;
-    let rate = r.k * arrhenius(m.T, r.Ea * 1000) * (stir ? 1.5 : 1);
+    // stirring speeds a reaction at a solid's surface, not one in solution
+    const hetero = r.left.some((t) => kindOf(t.sp) === 'phase');
+    let rate = r.k * arrhenius(m.T, r.Ea * 1000) * (stir && hetero ? 1.5 : 1);
     let cap = Infinity;
     for (const t of r.left) {
       const have = available(m, t, freeH, freeOH);
@@ -347,7 +349,8 @@ function runBothWays(
   arrhenius: (T: number, Ea?: number) => number,
 ): boolean {
   const V = sp.V;
-  const kf = r.k * arrhenius(m.T, r.Ea * 1000) * (stir ? 1.5 : 1);
+  const hetero = [...r.left, ...r.right].some((t) => kindOf(t.sp) === 'phase');
+  const kf = r.k * arrhenius(m.T, r.Ea * 1000) * (stir && hetero ? 1.5 : 1);
   const K = kOf(r.dG!) * arrhenius(m.T, deltaH(r) * 1000);
   const kr = K > 0 ? kf / K : Infinity;
   const F = sideOf(m, r.left, sp, true);
@@ -358,11 +361,18 @@ function runBothWays(
   for (const t of r.left) if (kindOf(t.sp) !== 'phase' && kindOf(t.sp) !== 'water') (c[t.sp] = concOf(sp, m, t.sp)), (nu[t.sp] = (nu[t.sp] ?? 0) - t.n);
   for (const t of r.right) if (kindOf(t.sp) !== 'phase' && kindOf(t.sp) !== 'water') (c[t.sp] = concOf(sp, m, t.sp)), (nu[t.sp] = (nu[t.sp] ?? 0) + t.n);
   const at = (s: string, x: number) => Math.max(0, c[s] + nu[s] * x);
+  // orders set on the left away from their coefficients: the back rate takes [R]^(o - n) as well
+  const extra: { sp: string; o: number }[] = [];
+  for (const t of r.left) {
+    const k = kindOf(t.sp);
+    if ((k === 'aq' || k === 'proton' || k === 'hydroxide') && t.o !== undefined && t.o !== t.n) extra.push({ sp: t.sp, o: t.o - t.n });
+  }
   const net = (x: number) => {
     let f = kf * F.k;
     for (const a of F.aq) f *= at(a.sp, x) ** a.o;
     let b = Number.isFinite(kr) ? kr * B.k : 0;
     for (const a of B.aq) b *= at(a.sp, x) ** a.o;
+    for (const a of extra) b *= Math.max(at(a.sp, x), 1e-30) ** a.o;
     return f - b;
   };
   const r0 = net(0);

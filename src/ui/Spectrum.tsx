@@ -10,7 +10,7 @@ import { t } from '../i18n';
 const W = 100;
 const H = 40;
 const FROM = 380;
-const TO = 780;
+const TO = 900;
 
 export function Spectrum({ mix, path, blank, nm }: { mix: Mixture; path: number; blank: number; nm: number }) {
   const ref = useRef<HTMLCanvasElement>(null);

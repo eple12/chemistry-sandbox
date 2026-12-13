@@ -1,5 +1,5 @@
 // A container's contents and everything read from them: species, pH, enthalpy, colour, volume, mass.
-import { COMPONENTS, DH_OH, DH_WATER, GASES, M_H, M_WATER, onDataChange, PHASES, type Component, type RGB } from './data';
+import { COMPONENTS, DH_OH, DH_WATER, GASES, kspFrom, M_H, M_WATER, onDataChange, PHASES, type Component, type RGB } from './data';
 
 export const R_GAS = 8.314;
 export const T0 = 298.15;
@@ -60,7 +60,8 @@ export const cloneMixture = (m: Mixture): Mixture => ({
 /** van 't Hoff: K at T from K at 25 °C and the reaction enthalpy (kJ/mol). */
 export const vantHoff = (K25: number, dH: number, T: number) => K25 * Math.exp((-dH * 1000) / R_GAS * (1 / T - 1 / T0));
 
-export const Kw = (T: number) => vantHoff(1.008e-14, DH_OH - DH_WATER, T);
+/** Water's ion product: its ΔH falls as it warms (ΔCp about -224 J/(mol K)), pKw 12.26 at 100 °C. */
+export const Kw = (T: number) => vantHoff(1.008e-14, DH_OH - DH_WATER, T) * Math.exp((-224 / R_GAS) * (Math.log(T / T0) + T0 / T - 1));
 
 /** Volume of the aqueous phase, L (0 when there is no water). */
 export function aqueousL(m: Mixture): number {
@@ -363,9 +364,19 @@ export function dissolutionDH(id: string): number {
 
 const kspCache = new Map<string, number>();
 onDataChange(() => kspCache.clear());
+/** Solubility at t °C from a table: straight between points, carried on along the end segments. */
+function solAt(c: readonly [number, number][], t: number): number {
+  let i = 0;
+  while (i < c.length - 2 && t > c[i + 1][0]) i++;
+  const [t0, g0] = c[i];
+  const [t1, g1] = c[i + 1];
+  return Math.max(0.05 * c[0][1], g0 + ((g1 - g0) * (t - t0)) / (t1 - t0));
+}
+
 export function ksp(id: string, T: number): number {
   const d = PHASES[id];
   if (!d.ksp) return Infinity;
+  if (d.solCurve && d.solM && d.ions) return kspFrom(solAt(d.solCurve, T - 273.15), d.solM, d.ions.map((i) => i[1]));
   let dH = kspCache.get(id);
   if (dH === undefined) {
     dH = dissolutionDH(id);

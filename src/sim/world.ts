@@ -468,7 +468,9 @@ export function stepWorld(w: World, dt = DT, reactions?: readonly CustomReaction
     const rmm = radiusMM(o.kind, o.variant);
     const lvlMM = g ? Math.max(0, levelRow(g, mL) - g.floorRow) / Z_PER_MM : 0;
     const rIn = g ? g.inner[Math.max(g.floorRow, Math.min(g.rows - 1, Math.floor(levelRow(g, mL))))] / (16 * Math.SQRT2 / 25) : 0;
-    const areaCm2 = (2 * Math.PI * rmm * Math.max(10, lvlMM) + Math.PI * rmm * rmm) / 100;
+    // a sample cell sits in the instrument's metal body: it comes to room temperature in minutes
+    // (about 10 for the 10 mL polarimeter tube, 1 for the refractometer's prism)
+    const areaCm2 = KIND[o.kind].cell ? 45 : (2 * Math.PI * rmm * Math.max(10, lvlMM) + Math.PI * rmm * rmm) / 100;
     const G = plate ? heaterG(plate, o) : 0;
     const empty = !o.mix.water && !Object.keys(o.mix.phases).length && !Object.keys(o.mix.aq).length;
     if (empty) {

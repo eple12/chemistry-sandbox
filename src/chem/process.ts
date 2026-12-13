@@ -9,6 +9,7 @@ import {
   enthalpy,
   heatCap,
   ksp,
+  Kw,
   R_GAS,
   speciate,
   T0,
@@ -284,13 +285,14 @@ function kinetics(m: Mixture, dt: number, stir: boolean, gas: Record<string, num
   // H2O2 -> H2O + 1/2 O2, catalysed by MnO2 and iodide
   const per = m.aq.H2O2 ?? 0;
   if (per > 0) {
+    // a solid catalyst works at its surface, which stirring feeds; iodide works in solution
     let k = 1e-6;
     for (const [id, a] of Object.entries(m.phases)) {
       const p = PHASES[id];
-      if (p.catalyst === 'H2O2') k += 0.04 * (a.n * p.M) ** (2 / 3) * ((p.surface ?? 1) / 10);
+      if (p.catalyst === 'H2O2') k += 0.04 * (a.n * p.M) ** (2 / 3) * ((p.surface ?? 1) / 10) * stirF;
     }
     k += 0.02 * (sp.c['I-'] ?? 0);
-    const r = per * (1 - Math.exp(-k * arr * stirF * dt));
+    const r = per * (1 - Math.exp(-k * arr * dt));
     addComps(m, { H2O2: -1, H2O: 1 }, r);
     gas.O2 = (gas.O2 ?? 0) + r / 2;
     changed = true;
@@ -379,6 +381,9 @@ function volatiles(m: Mixture) {
   const ne = (m.aq.EtOH ?? 0) + (m.phases['EtOH(l)']?.n ?? 0);
   let ns = 0;
   for (const [k, v] of Object.entries(m.aq)) if (k !== 'EtOH') ns += v;
+  // free H+ and OH- are kept apart from the components (in m.H), but count as particles
+  const V = aqueousL(m);
+  if (V > 0 && m.h > 0) ns += (m.h + Kw(m.T) / m.h) * V;
   return { nw: m.water, ne, ns: Math.min(ns, 20 * m.water) };
 }
 

@@ -474,7 +474,7 @@ export class Lab {
     const s = ob.kind === 'spectro' ? sampleOf(w, ob) : ob.mix ? { mix: ob.mix, pathCm: 1 } : null;
     if (!s) throw new LabError(`There is no sample in ${this.nameOf(ob.id)}.`);
     const blank = ob.kind === 'spectro' ? (ob.set.tare ?? 0) : 0;
-    return spectrum(s.mix, s.pathCm, o.from ?? 380, o.to ?? 780, o.step ?? 5).map((p) => ({ nm: p.nm, A: Math.round((p.A - blank) * 1e4) / 1e4 }));
+    return spectrum(s.mix, s.pathCm, o.from ?? 380, o.to ?? 900, o.step ?? 5).map((p) => ({ nm: p.nm, A: Math.round((p.A - blank) * 1e4) / 1e4 }));
   }
 
   /** Close a vessel with a rubber stopper, or open it. Closed, the gas it gives off stays in it (or goes

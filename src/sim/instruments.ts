@@ -33,6 +33,10 @@ export function absorbanceAt(m: Mixture, nm: number, path: number, sp: Spec | nu
   const rgb = absorbanceRGB(m, sp);
   let a = 0;
   for (let i = 0; i < 3; i++) a += rgb[i] * Math.exp(-(((nm - BANDS[i]) / BAND_W) ** 2));
+  // bands in the near infrared, such as hydrated copper(II) at 810 nm (the free ion only)
+  if (sp)
+    for (const [k, comp] of Object.entries(COMPONENTS))
+      if (comp.nir && m.aq[k]) a += comp.nir[1] * (sp.c[k] ?? 0) * Math.exp(-(((nm - comp.nir[0]) / comp.nir[2]) ** 2));
   // light scattered by suspended solids, more at short wavelengths
   a += 0.5 * suspendedGL(m, sp) * (500 / nm) ** 1.5;
   return a * path;
@@ -63,7 +67,9 @@ export function conductivity(m: Mixture, sp: Spec | null = speciate(m)): number 
   if (!sp) return 0;
   let I = 0;
   for (const [k, c] of Object.entries(sp.c)) I += 0.5 * c * charge(k) ** 2;
-  const f = 1 / (1 + 0.9 * Math.sqrt(I));
+  // falls with ionic strength (Onsager-like at low I), fitted to KCl standards up to 1 M
+  const r = Math.sqrt(I);
+  const f = 1 - (0.6 * r) / (1 + r);
   let kappa = 0;
   for (const [k, c] of Object.entries(sp.c)) {
     const z = Math.abs(charge(k));

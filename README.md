@@ -131,7 +131,7 @@ into them like any container.
 
 | Kind | Reads | Notes |
 | --- | --- | --- |
-| `spectro` | Absorbance A at the set wavelength | `wavelength(obj, nm)`, 340 to 900 nm (default 520). `tare(obj)` with a blank in it zeroes it. `spectrum(obj)` scans 380 to 780 nm. Path length is the inside width of what is in the well. |
+| `spectro` | Absorbance A at the set wavelength | `wavelength(obj, nm)`, 340 to 900 nm (default 520). `tare(obj)` with a blank in it zeroes it. `spectrum(obj)` scans 380 to 900 nm. Path length is the inside width of what is in the well. |
 | `turbidimeter` | Turbidity, NTU | From the solids still suspended; shows settling and centrifuging. |
 | `polarimeter` | Optical rotation α, degrees | α = Σ [α] c (c in g/mL, 1 dm). Sucrose +66.5; give your own substances a `rotation`. The cell must be full. |
 | `refractometer` | Refractive index nD | Water 1.3330 plus each solute's increment; Brix shows in the app. |
