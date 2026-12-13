@@ -25,7 +25,19 @@ export interface CustomReaction {
   k: number;
   /** Activation energy, kJ/mol. */
   Ea: number;
+  /**
+   * Standard Gibbs energy of reaction at 25 °C, kJ/mol. Optional: given, the reaction also runs back and
+   * settles where Q = K, K = exp(-ΔG°/RT) at 25 °C and moving with temperature by van 't Hoff (ΔH from ΔHf).
+   * The way back has rate constant k/K and the product coefficients as orders. Left out: forward only.
+   */
+  dG?: number;
 }
+
+/** Whether a reaction runs back as well: a ΔG° given, and no gas among the products (gas leaves). */
+export const reversible = (r: CustomReaction) => r.dG !== undefined && Number.isFinite(r.dG) && !r.right.some((t) => kindOf(t.sp) === 'gas');
+
+/** K at 25 °C from ΔG° in kJ/mol. */
+export const kOf = (dG: number) => Math.exp((-dG * 1000) / (8.314 * 298.15));
 
 export type Kind = 'aq' | 'phase' | 'gas' | 'proton' | 'hydroxide' | 'water';
 
@@ -232,7 +244,17 @@ export function runCustom(
   let changed = false;
   let sp: ReturnType<typeof speciate> | undefined;
   for (const r of list) {
-    if (!r.on || (!checked && !reactionReady(r)) || !r.left.every((t) => present(m, t))) continue;
+    if (!r.on || (!checked && !reactionReady(r))) continue;
+    if (reversible(r) && aqueousL(m) > 0) {
+      if (!r.left.every((t) => present(m, t)) && !r.right.every((t) => present(m, t))) continue;
+      if (sp === undefined) sp = speciate(m);
+      if (sp && runBothWays(m, r, sp, dt, stir, gas, arrhenius)) {
+        changed = true;
+        sp = undefined;
+      }
+      continue;
+    }
+    if (!r.left.every((t) => present(m, t))) continue;
     const V = aqueousL(m);
     if (sp === undefined) sp = V > 0 ? speciate(m) : null;
     const freeH = sp ? sp.c['H+'] * sp.V : 0;
@@ -273,6 +295,91 @@ export function runCustom(
     sp = undefined;
   }
   return changed;
+}
+
+type Sp = NonNullable<ReturnType<typeof speciate>>;
+
+/** What one side brings to its rate: a factor for solids, the dissolved concentrations and orders, how much can go. */
+function sideOf(m: Mixture, terms: readonly Term[], sp: Sp, orders: boolean) {
+  const freeH = sp.c['H+'] * sp.V;
+  const freeOH = sp.c['OH-'] * sp.V;
+  let k = 1;
+  let cap = Infinity;
+  const aq: { sp: string; o: number }[] = [];
+  for (const t of terms) {
+    const have = available(m, t, freeH, freeOH);
+    const kind = kindOf(t.sp);
+    if (kind === 'aq' || kind === 'proton' || kind === 'hydroxide') {
+      aq.push({ sp: t.sp, o: orders ? (t.o ?? t.n) : t.n });
+      cap = Math.min(cap, (have * 0.5) / t.n);
+    } else {
+      // a solid or water: there or not; a solid with an order set weighs its surface
+      if (have <= 0) k = 0;
+      else if (orders && kind === 'phase' && t.o !== undefined) {
+        const p = PHASES[t.sp.slice(3)];
+        k *= ((have * p.M) ** (2 / 3) * (p.surface ?? 1)) ** t.o;
+      }
+      cap = Math.min(cap, have / t.n);
+    }
+  }
+  return { k, cap, aq };
+}
+
+const concOf = (sp: Sp, m: Mixture, s: string) => (s === 'H+' || s === 'OH-' ? sp.c[s] : (sp.c[s] ?? (m.aq[s] ?? 0) / sp.V));
+
+/**
+ * A reaction with a ΔG°: forward at k, back at k/K. One step moves it by the net rate, but never past the
+ * point where the two rates meet, so it settles at Q = K instead of swinging round it.
+ */
+function runBothWays(
+  m: Mixture,
+  r: CustomReaction,
+  sp: Sp,
+  dt: number,
+  stir: boolean,
+  gas: Record<string, number>,
+  arrhenius: (T: number, Ea?: number) => number,
+): boolean {
+  const V = sp.V;
+  const kf = r.k * arrhenius(m.T, r.Ea * 1000) * (stir ? 1.5 : 1);
+  const K = kOf(r.dG!) * arrhenius(m.T, deltaH(r) * 1000);
+  const kr = K > 0 ? kf / K : Infinity;
+  const F = sideOf(m, r.left, sp, true);
+  const B = sideOf(m, r.right, sp, false);
+  // concentrations now, and how each moves per mol/L the reaction goes forward
+  const c: Record<string, number> = {};
+  const nu: Record<string, number> = {};
+  for (const t of r.left) if (kindOf(t.sp) !== 'phase' && kindOf(t.sp) !== 'water') (c[t.sp] = concOf(sp, m, t.sp)), (nu[t.sp] = (nu[t.sp] ?? 0) - t.n);
+  for (const t of r.right) if (kindOf(t.sp) !== 'phase' && kindOf(t.sp) !== 'water') (c[t.sp] = concOf(sp, m, t.sp)), (nu[t.sp] = (nu[t.sp] ?? 0) + t.n);
+  const at = (s: string, x: number) => Math.max(0, c[s] + nu[s] * x);
+  const net = (x: number) => {
+    let f = kf * F.k;
+    for (const a of F.aq) f *= at(a.sp, x) ** a.o;
+    let b = Number.isFinite(kr) ? kr * B.k : 0;
+    for (const a of B.aq) b *= at(a.sp, x) ** a.o;
+    return f - b;
+  };
+  const r0 = net(0);
+  if (!(Math.abs(r0) > 0)) return false;
+  // mol/L, forward positive; held to what either side has to give
+  let x = r0 * dt;
+  x = x > 0 ? Math.min(x, F.cap / V) : Math.max(x, -B.cap / V);
+  if (Math.sign(net(x)) === -Math.sign(r0)) {
+    let lo = 0;
+    let hi = x;
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2;
+      if (Math.sign(net(mid)) === Math.sign(r0)) lo = mid;
+      else hi = mid;
+    }
+    x = lo;
+  }
+  const mol = x * V;
+  if (!(Math.abs(mol) > 1e-15)) return false;
+  const sign = mol > 0 ? 1 : -1;
+  for (const t of r.left) apply(m, t, -sign, Math.abs(mol), gas);
+  for (const t of r.right) apply(m, t, sign, Math.abs(mol), gas);
+  return true;
 }
 
 /** Redox the built-in chemistry runs everywhere, written as reactions with their own rate laws. */

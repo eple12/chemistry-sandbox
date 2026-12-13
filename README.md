@@ -197,8 +197,14 @@ Reactions you write (they run in every scene, wherever their reactants meet):
 
 | Call | |
 | --- | --- |
-| `reaction({ name?, equation, k?, Ea?, on? })` | Returns `{ id, balanced, massOffG, chargeOff, dH }`. Warns when unbalanced. |
-| `editReaction(nameOrId, { on?, k?, Ea?, name? })`, `removeReaction(nameOrId)`, `reactions` | |
+| `reaction({ name?, equation, k?, Ea?, dG?, on? })` | Returns `{ id, balanced, massOffG, chargeOff, dH }`. Warns when unbalanced. |
+| `editReaction(nameOrId, { on?, k?, Ea?, dG?, name? })`, `removeReaction(nameOrId)`, `reactions` | |
+
+The rate is `k(T) × [A]^a × [B]^b` in mol/(L s), with `k(T)` from `k` at 25 °C and `Ea` (Arrhenius). Each
+reactant's order is its coefficient unless you give one: pass `left: [{ sp, n, o }]` with `o` from 0 to 10.
+`dG` (kJ/mol, 25 °C) is optional. With it the reaction also runs back, at `k/K` with the product coefficients
+as orders, and settles where `Q = K`; `K = exp(-dG/RT)` at 25 °C and follows the temperature through the
+reaction's ΔH (van 't Hoff). Without it, or when a product is a gas, the reaction only runs forward.
 
 An equation reads `"2 H2O2 -> 2 H2O + g:O2"`: coefficients are optional, terms are joined by `" + "` with
 spaces, and the arrow is `->`. The rate is `k` (at 25 °C) times the product of the reactant concentrations

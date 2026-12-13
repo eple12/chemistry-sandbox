@@ -75,6 +75,8 @@ export interface ReactionSpec {
   k?: number;
   /** Activation energy, kJ/mol. */
   Ea?: number;
+  /** Optional ΔG° at 25 °C, kJ/mol: the reaction also runs back (at k/K) and settles at Q = K. */
+  dG?: number;
   on?: boolean;
 }
 
@@ -574,8 +576,10 @@ export class Lab {
     for (const t of [...left, ...right]) if (!(t.n > 0 && t.n <= 100)) throw new LabError(`Coefficient ${t.n} must be above 0 and at most 100.`);
     const list = this.exp.reactions ?? [];
     const id = Math.max(this.exp.nextId - 1, ...list.map((r) => r.id)) + 1;
-    const r: CustomReaction = { id, name: (spec.name ?? `Reaction ${list.length + 1}`).slice(0, 80), on: spec.on ?? true, left, right, k: spec.k ?? 1, Ea: spec.Ea ?? 50 };
+    const r: CustomReaction = { id, name: (spec.name ?? `Reaction ${list.length + 1}`).slice(0, 80), on: spec.on ?? true, left, right, k: spec.k ?? 1, Ea: spec.Ea ?? 50, ...(spec.dG !== undefined ? { dG: spec.dG } : {}) };
     if (!(r.k >= 0) || !(r.Ea >= 0 && r.Ea <= 500)) throw new LabError('k must be 0 or more and Ea from 0 to 500 kJ/mol.');
+    if (r.dG !== undefined && !(Math.abs(r.dG) <= 2000)) throw new LabError('dG must be a number from -2000 to 2000 kJ/mol.');
+    for (const t of left) if (t.o !== undefined && !(t.o >= 0 && t.o <= 10)) throw new LabError(`Order ${t.o} must be from 0 to 10.`);
     if (r.on && !reactionReady(r)) throw new LabError('This reaction cannot run.', 'Check the species and that k is above 0.');
     this.edit({ ...this.exp, reactions: [...list, r], nextId: Math.max(this.exp.nextId, id + 1) });
     const b = balance(r);
@@ -584,7 +588,7 @@ export class Lab {
   }
 
   /** Turn a reaction on or off, or change its rate. */
-  editReaction(nameOrId: string | number, patch: Partial<Pick<CustomReaction, 'on' | 'k' | 'Ea' | 'name'>>): this {
+  editReaction(nameOrId: string | number, patch: Partial<Pick<CustomReaction, 'on' | 'k' | 'Ea' | 'name' | 'dG'>>): this {
     const r = this.reactionOrThrow(nameOrId);
     this.edit({ ...this.exp, reactions: (this.exp.reactions ?? []).map((x) => (x.id === r.id ? { ...x, ...patch } : x)) });
     return this;

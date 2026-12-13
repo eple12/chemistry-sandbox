@@ -42,8 +42,9 @@ function opOk(o: Record<string, unknown>, mine: ReadonlySet<string>): boolean {
 }
 
 function termOk(t: unknown): t is Term {
-  return rec(t) && str(t.sp) && num(t.n) && t.n > 0 && t.n <= 100;
+  return rec(t) && str(t.sp) && num(t.n) && t.n > 0 && t.n <= 100 && (t.o === undefined || (num(t.o) && t.o >= 0 && t.o <= 10));
 }
+const termOf = (t: Term): Term => (t.o === undefined ? { sp: t.sp, n: t.n } : { sp: t.sp, n: t.n, o: t.o });
 
 function reactionOf(r: unknown, mine: ReadonlySet<string>): CustomReaction | null {
   if (!rec(r) || !ref(r.id) || !Array.isArray(r.left) || !Array.isArray(r.right)) return null;
@@ -52,10 +53,11 @@ function reactionOf(r: unknown, mine: ReadonlySet<string>): CustomReaction | nul
     id: r.id as number,
     name: str(r.name) ? r.name.slice(0, 80) : 'Reaction',
     on: r.on === true,
-    left: r.left.map((t) => ({ sp: t.sp, n: t.n })),
-    right: r.right.map((t) => ({ sp: t.sp, n: t.n })),
+    left: r.left.map(termOf),
+    right: r.right.map(termOf),
     k: r.k,
     Ea: Math.max(0, Math.min(500, r.Ea)),
+    ...(num(r.dG) ? { dG: Math.max(-2000, Math.min(2000, r.dG)) } : {}),
   };
   // a reaction naming species this version does not know stays, switched off
   if (out.on && !reactionReady(out, mine)) out.on = false;
