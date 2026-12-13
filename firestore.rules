@@ -8,7 +8,9 @@ rules_version = '2';
 // ranks/{uid}       ADMIN or VERIFIED. Anyone can read them (badges). The CREATOR and ADMINs give
 //                   and take them. The CREATOR is this one account and is not stored here.
 // gallery/{id}      public experiments: anyone can see them. VERIFIED, ADMIN and the CREATOR post;
-//                   a poster can take down their own, ADMIN and the CREATOR can take down any.
+//                   a poster can take down their own, ADMIN and the CREATOR can take down any,
+//                   pin posts to the top and file them in gallery folders (pinned, folder).
+// galleryMeta/folders  the gallery's folders: anyone can read, ADMIN and the CREATOR change.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -66,13 +68,30 @@ service cloud.firestore {
         && request.resource.data.data is string
         && request.resource.data.data.size() < 900000
         && request.resource.data.title is string
-        && request.resource.data.title.size() <= 120;
-      allow update: if poster()
+        && request.resource.data.title.size() <= 120
+        && !request.resource.data.keys().hasAny(['pinned', 'folder']);
+      // the poster brings their post up to date; where it is filed and pinned stays as it was
+      allow update: if (poster()
         && resource.data.owner == request.auth.uid
         && request.resource.data.owner == request.auth.uid
         && request.resource.data.data is string
-        && request.resource.data.data.size() < 900000;
+        && request.resource.data.data.size() < 900000
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['pinned', 'folder']))
+        // ADMIN and the CREATOR pin and file any post, and change nothing else
+        || (admin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinned', 'folder'])
+        && (!('pinned' in request.resource.data) || request.resource.data.pinned is bool)
+        && (!('folder' in request.resource.data) || request.resource.data.folder == null
+            || (request.resource.data.folder is string && request.resource.data.folder.size() <= 40)));
       allow delete: if signedIn() && (resource.data.owner == request.auth.uid || admin());
+    }
+
+    match /galleryMeta/{doc} {
+      allow read: if true;
+      allow write: if admin() && doc == 'folders'
+        && request.resource.data.keys().hasOnly(['folders'])
+        && request.resource.data.folders is list
+        && request.resource.data.folders.size() <= 100;
     }
   }
 }

@@ -1,13 +1,20 @@
 // The public gallery, the badges of ranks, and the screen where ADMIN and the CREATOR give ranks.
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ICONS, iconUrl, type IconName } from '../art/icons';
 import type { Hex } from '../art/color';
 import { t as tr } from '../i18n';
 import { store } from '../model/store';
 import { useCloud, type Rank } from '../cloud/cloud';
 import {
+  arrange,
   canManage,
   canTakeDown,
+  galleryOrder,
+  listFolders,
+  matches,
+  newFolderId,
+  saveFolders,
+  type GalleryFolder,
   galleryUrl,
   isPosted,
   listGallery,
@@ -113,15 +120,36 @@ export function PostPop({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
-function PostCard({ p, onGone }: { p: Post; onGone: () => void }) {
+function PostCard({ p, folders, onChange }: { p: Post; folders: GalleryFolder[]; onChange: (p: Post | null) => void }) {
   const [asking, setAsking] = useState(false);
+  const [moving, setMoving] = useState(false);
   const rank = useRanks()(p.owner);
   useCloud();
+  const manage = canManage();
+  const ref = useRef<HTMLDivElement>(null);
+  // a click elsewhere closes the folder list and the question
+  useEffect(() => {
+    if (!moving && !asking) return;
+    const away = (ev: PointerEvent) => {
+      if (!ref.current?.contains(ev.target as Node)) {
+        setMoving(false);
+        setAsking(false);
+      }
+    };
+    window.addEventListener('pointerdown', away);
+    return () => window.removeEventListener('pointerdown', away);
+  }, [moving, asking]);
+  const move = async (change: { pinned?: boolean; folder?: string | null }) => {
+    setMoving(false);
+    if (await arrange(p.id, change)) onChange({ ...p, ...change });
+    else store.say(tr('Could not change the gallery'));
+  };
   return (
-    <div className={'card' + (asking ? ' held' : '')} onClick={() => (location.hash = 'g=' + p.id)}>
+    <div ref={ref} className={'card' + (asking || moving ? ' held' : '') + (p.pinned ? ' pinned' : '')} onClick={() => (location.hash = 'g=' + p.id)}>
       <div className="cpic">{p.thumb && <img src={p.thumb} alt="" draggable={false} />}</div>
       <div className="cmeta">
         <span className="ctitle">
+          {p.pinned && <Icon name="pin" />}
           <span className="fit">{p.title}</span>
         </span>
         <span className="dim byline">
@@ -135,6 +163,8 @@ function PostCard({ p, onGone }: { p: Post; onGone: () => void }) {
         </span>
       </div>
       <div className="cacts" onClick={(ev) => ev.stopPropagation()}>
+        {manage && <IconButton icon="pin" tip={tr(p.pinned ? 'Unpin' : 'Pin to the top')} onClick={() => move({ pinned: !p.pinned })} />}
+        {manage && <IconButton icon="folder" tip={tr('Move to folder')} onClick={() => setMoving(!moving)} />}
         <IconButton
           icon="link"
           tip={tr('Copy link')}
@@ -147,6 +177,15 @@ function PostCard({ p, onGone }: { p: Post; onGone: () => void }) {
         />
         {canTakeDown(p) && <IconButton icon="trash" tip={tr('Take down')} onClick={() => setAsking(true)} />}
       </div>
+      {moving && (
+        <div className="cpop" onClick={(ev) => ev.stopPropagation()}>
+          {[{ id: '', name: tr('No folder') }, ...folders].map((f) => (
+            <button key={f.id} className={'fitem' + ((p.folder ?? '') === f.id ? ' on' : '')} onClick={() => move({ folder: f.id || null })}>
+              <Icon name="folder" /> {f.name}
+            </button>
+          ))}
+        </div>
+      )}
       {asking && (
         <div className="cpop ask" onClick={(ev) => ev.stopPropagation()}>
           <span>{tr('Take it out of the gallery?')}</span>
@@ -160,7 +199,7 @@ function PostCard({ p, onGone }: { p: Post; onGone: () => void }) {
                 const ok = await takeDown(p.id);
                 setAsking(false);
                 store.say(ok ? tr('Taken out of the gallery') : tr('Could not take it out of the gallery'), ok);
-                if (ok) onGone();
+                if (ok) onChange(null);
               }}
             >
               {tr('Take down')}
@@ -172,36 +211,162 @@ function PostCard({ p, onGone }: { p: Post; onGone: () => void }) {
   );
 }
 
+/** A folder name typed in place: Enter keeps it, Escape leaves it. */
+function FolderName({ value, onDone }: { value: string; onDone: (v: string | null) => void }) {
+  const [draft, setDraft] = useState(value);
+  return (
+    <input
+      className="nameedit"
+      autoFocus
+      maxLength={40}
+      value={draft}
+      spellCheck={false}
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => onDone(draft.trim() && draft.trim() !== value ? draft.trim() : null)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+        if (e.key === 'Escape') {
+          setDraft(value);
+          onDone(null);
+        }
+      }}
+    />
+  );
+}
+
+/** The folder the gallery was showing, kept while an experiment is watched. */
+let lastFolder = '';
+
 export function GalleryView() {
   const [posts, setPosts] = useState<Post[] | null>(null);
+  const [folders, setFolders] = useState<GalleryFolder[]>([]);
   const [failed, setFailed] = useState(false);
+  const [query, setQuery] = useState('');
+  const [folder, pickFolder] = useState(lastFolder);
+  const [renaming, setRenaming] = useState(false);
+  const [dropping, setDropping] = useState(false);
   const cloud = useCloud();
+  const manage = canManage();
+  const pick = (f: string) => {
+    lastFolder = f;
+    pickFolder(f);
+    setRenaming(false);
+    setDropping(false);
+  };
   useEffect(() => {
     let live = true;
-    listGallery().then(
-      (p) => live && setPosts(p),
+    Promise.all([listGallery(), listFolders().catch(() => [])]).then(
+      ([p, f]) => {
+        if (!live) return;
+        setPosts(p);
+        setFolders(f);
+        if (lastFolder && !f.some((x) => x.id === lastFolder)) pick('');
+      },
       () => live && setFailed(true),
     );
     return () => {
       live = false;
     };
   }, []);
+  const changeFolders = async (next: GalleryFolder[]) => {
+    const before = folders;
+    setFolders(next);
+    if (!(await saveFolders(next))) {
+      setFolders(before);
+      store.say(tr('Could not change the gallery'));
+    }
+  };
+  const here = folders.find((f) => f.id === folder) ?? null;
+  const shown = (posts ?? [])
+    .filter((p) => !here || p.folder === here.id)
+    .filter((p) => matches(p, query))
+    .sort(galleryOrder);
   return (
     <section>
       <div className="mhead">
         <span className="htitle">{tr('Gallery')}</span>
+        <input className="num name-in find" placeholder={tr('Find by title or name')} value={query} onChange={(e) => setQuery(e.target.value)} spellCheck={false} />
       </div>
+      {(folders.length > 0 || manage) && (
+        <div className="gfolders">
+          <button className={'chip' + (!here ? ' on' : '')} onClick={() => pick('')}>
+            {tr('All')}
+          </button>
+          {folders.map((f) =>
+            here?.id === f.id && renaming ? (
+              <FolderName
+                key={f.id}
+                value={f.name}
+                onDone={(v) => {
+                  setRenaming(false);
+                  if (v) void changeFolders(folders.map((x) => (x.id === f.id ? { ...x, name: v } : x)));
+                }}
+              />
+            ) : (
+              <button key={f.id} className={'chip' + (here?.id === f.id ? ' on' : '')} onClick={() => pick(f.id)} onDoubleClick={() => manage && setRenaming(true)}>
+                <Icon name="folder" /> {f.name}
+                <span className="dim"> {(posts ?? []).filter((p) => p.folder === f.id).length}</span>
+              </button>
+            ),
+          )}
+          {manage && (
+            <button
+              className="chip add"
+              onClick={() => {
+                const f = { id: newFolderId(), name: tr('Folder {n}', { n: folders.length + 1 }) };
+                void changeFolders([...folders, f]);
+                pick(f.id);
+                setRenaming(true);
+              }}
+            >
+              <Icon name="folderAdd" /> {tr('New folder')}
+            </button>
+          )}
+          {manage && here && !renaming && (
+            <>
+              <IconButton icon="pencil" tip={tr('Rename folder')} onClick={() => setRenaming(true)} />
+              {dropping ? (
+                <span className="ask inline">
+                  <span>{tr('Remove folder? Its experiments stay')}</span>
+                  <button className="tbtn" onClick={() => setDropping(false)}>
+                    {tr('Keep')}
+                  </button>
+                  <button
+                    className="tbtn danger"
+                    onClick={() => {
+                      void changeFolders(folders.filter((f) => f.id !== here.id));
+                      pick('');
+                    }}
+                  >
+                    {tr('Remove it')}
+                  </button>
+                </span>
+              ) : (
+                <IconButton icon="trash" tip={tr('Remove folder')} onClick={() => setDropping(true)} />
+              )}
+            </>
+          )}
+        </div>
+      )}
       {cloud.user && !cloud.rank && <p className="dim mnote">{tr('Only approved accounts can post here')}</p>}
       {failed ? (
         <p className="dim mnote">{tr('The gallery could not be loaded')}</p>
       ) : !posts ? (
         <p className="dim mnote">{tr('Loading')}</p>
-      ) : posts.length === 0 ? (
-        <p className="dim mnote">{tr('Nothing here yet')}</p>
+      ) : shown.length === 0 ? (
+        <p className="dim mnote">{query.trim() ? tr('Nothing matches') : tr('Nothing here yet')}</p>
       ) : (
         <div className="grid">
-          {posts.map((p) => (
-            <PostCard key={p.id} p={p} onGone={() => setPosts((all) => all?.filter((x) => x.id !== p.id) ?? null)} />
+          {shown.map((p) => (
+            <PostCard
+              key={p.id}
+              p={p}
+              folders={folders}
+              onChange={(next) =>
+                setPosts((all) => (next ? all?.map((x) => (x.id === p.id ? next : x)) : all?.filter((x) => x.id !== p.id)) ?? null)
+              }
+            />
           ))}
         </div>
       )}

@@ -17,6 +17,15 @@ export interface Post {
   scenes: number;
   thumb: string | null;
   at: number;
+  /** Kept at the top by ADMIN or the CREATOR. */
+  pinned: boolean;
+  /** A gallery folder id, or null. */
+  folder: string | null;
+}
+
+export interface GalleryFolder {
+  id: string;
+  name: string;
 }
 
 export interface Person {
@@ -69,8 +78,56 @@ export async function listGallery(): Promise<Post[]> {
       scenes: Number(v.scenes ?? 0),
       thumb: typeof v.thumb === 'string' && v.thumb.startsWith('data:image/png') ? v.thumb : null,
       at: Number(v.at ?? 0),
+      pinned: v.pinned === true,
+      folder: typeof v.folder === 'string' ? v.folder : null,
     };
   });
+}
+
+// ---- pins and folders: ADMIN and the CREATOR ----
+
+export async function listFolders(): Promise<GalleryFolder[]> {
+  const { fs, db } = await firebase();
+  const d = await fs.getDoc(fs.doc(db, 'galleryMeta', 'folders'));
+  const raw = d.exists() ? (d.data() as { folders?: unknown }).folders : [];
+  return Array.isArray(raw)
+    ? raw.flatMap((f) => (f && typeof f.id === 'string' && typeof f.name === 'string' ? [{ id: f.id, name: f.name }] : []))
+    : [];
+}
+
+export async function saveFolders(folders: GalleryFolder[]): Promise<boolean> {
+  if (!canManage()) return false;
+  try {
+    const { fs, db } = await firebase();
+    await fs.setDoc(fs.doc(db, 'galleryMeta', 'folders'), { folders: folders.map((f) => ({ id: f.id, name: f.name.slice(0, 40) })) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const newFolderId = () => Math.random().toString(36).slice(2, 10);
+
+/** Pin a post to the top, or file it in a folder (null: none). */
+export async function arrange(id: string, change: { pinned?: boolean; folder?: string | null }): Promise<boolean> {
+  if (!canManage()) return false;
+  try {
+    const { fs, db } = await firebase();
+    await fs.updateDoc(fs.doc(db, 'gallery', id), change);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Pinned first, then the newest. */
+export const galleryOrder = (a: Post, b: Post) => Number(b.pinned) - Number(a.pinned) || b.at - a.at;
+
+/** Posts whose title or poster's name holds every word of the query, any case. */
+export function matches(p: Post, query: string): boolean {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const hay = (p.title + ' ' + p.by).toLowerCase();
+  return words.every((w) => hay.includes(w));
 }
 
 /** Whether this experiment of the signed-in account is in the gallery. */
@@ -94,6 +151,7 @@ export async function post(entryId: string): Promise<PostResult> {
   const thumb = library.thumb(entryId);
   try {
     const { fs, db } = await firebase();
+    // merged, so a pin and a folder given by ADMIN stay when the post is brought up to date
     await fs.setDoc(fs.doc(db, 'gallery', postId(user.uid, entryId)), {
       owner: user.uid,
       by: user.name.slice(0, 80),
@@ -102,7 +160,7 @@ export async function post(entryId: string): Promise<PostResult> {
       data,
       thumb: thumb && thumb.length < 80_000 ? thumb : null,
       at: Date.now(),
-    });
+    }, { merge: true });
     return 'ok';
   } catch (err) {
     return String(err).includes('permission') ? 'denied' : 'failed';
