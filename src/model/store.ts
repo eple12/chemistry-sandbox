@@ -1,3 +1,4 @@
+import { did } from './tour';
 import { applySubstances } from '../chem/substances';
 import { library } from './library';
 import { t } from '../i18n';
@@ -147,7 +148,12 @@ class Store {
   };
 
   set(patch: Partial<State>) {
+    const prev = this.state;
     this.state = { ...this.state, ...patch };
+    if (patch.playing && !prev.playing) did('play');
+    if (patch.speed !== undefined && patch.speed !== prev.speed) did('speed');
+    if (patch.editor && !prev.editor) did('reactions');
+    if (patch.subsEditor && !prev.subsEditor) did('substances');
     // the shelf and the data tables follow the open experiment
     applySubstances(this.state.exp.substances);
     for (const l of this.listeners) l();
@@ -205,6 +211,7 @@ class Store {
     if (n) names[id] = n;
     else delete names[id];
     if ((exp.names?.[id] ?? '') === (names[id] ?? '')) return;
+    if (n) did('rename');
     const { names: _, ...rest } = exp;
     this.commit(Object.keys(names).length ? { ...rest, names } : rest);
   }
@@ -214,6 +221,7 @@ class Store {
     const { exp } = this.state;
     const cur = exp.nameTags ?? [];
     const next = cur.includes(id) ? cur.filter((i) => i !== id) : [...cur, id];
+    if (next.length > cur.length) did('nametag');
     const { nameTags: _, ...rest } = exp;
     this.commit(next.length ? { ...rest, nameTags: next } : rest);
   }
@@ -233,6 +241,7 @@ class Store {
     const { past, future } = this.state;
     if (!past.length) return;
     const prev = past[past.length - 1];
+    did('undo');
     this.set({
       exp: prev.exp,
       selection: prev.selection,
@@ -248,6 +257,7 @@ class Store {
     const { past, future } = this.state;
     if (!future.length) return;
     const next = future[0];
+    did('redo');
     this.set({
       exp: next.exp,
       selection: next.selection,
@@ -348,11 +358,16 @@ class Store {
       y1 = Math.max(y1, by + r / 2);
     }
     const { view } = this.state;
-    const fit = Math.floor(Math.min((view.w * 0.85) / Math.max(1, x1 - x0), (view.h * 0.85) / Math.max(1, y1 - y0)));
+    // the guide card covers part of the bench: frame the scene in the rest
+    const [left, top] = cardRoom(view.w);
+    const w = view.w - left;
+    const h = view.h - top;
+    // leaves room round the edge for readout tags and the bodies of devices
+    const fit = Math.floor(Math.min((w * 0.75) / Math.max(1, x1 - x0), (h * 0.7) / Math.max(1, y1 - y0)));
     const zoom = Math.max(ZOOM_MIN, Math.min(defaultZoom(), fit));
     const cx = (x0 + x1) / 2;
     const cy = (y0 + y1) / 2;
-    this.set({ zoom, cam: { x: Math.round(cx - view.w / zoom / 2), y: Math.round(cy - view.h / zoom / 2) } });
+    this.set({ zoom, cam: { x: Math.round(cx - (left + w / 2) / zoom), y: Math.round(cy - (top + h / 2) / zoom) } });
   }
 
   addScene() {
@@ -361,6 +376,7 @@ class Store {
     const scene: Scene = { id, name: t('Scene {n}', { n: exp.scenes.length + 1 }), length: 60, ops: [] };
     const at = this.state.scene + 1;
     const scenes = [...exp.scenes.slice(0, at), scene, ...exp.scenes.slice(at)];
+    did('newScene');
     this.commit({ ...exp, scenes, nextId: id + 1 }, { scene: at, playhead: 0, playing: false });
   }
 
@@ -386,10 +402,13 @@ class Store {
   }
 
   setReactions(reactions: NonNullable<Experiment['reactions']>) {
+    if (reactions.some((r) => !r.on)) did('reactionOff');
+    if (reactions.some((r) => r.dG !== undefined || r.left.some((x) => x.o !== undefined))) did('reactionKin');
     this.commit({ ...this.state.exp, reactions });
   }
 
   setSubstances(substances: NonNullable<Experiment['substances']>) {
+    if (substances.length > (this.state.exp.substances?.length ?? 0)) did('substanceNew');
     const { substances: _old, ...rest } = this.state.exp;
     void _old;
     this.commit(substances.length ? { ...rest, substances } : rest);
@@ -441,6 +460,7 @@ class Store {
 
   /** Zoom by whole steps, keeping the art point under (vx, vy) device px fixed. */
   zoomTo(z: number, vx = this.state.view.w / 2, vy = this.state.view.h / 2) {
+    did('zoom');
     const { zoom, cam } = this.state;
     const nz = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(z)));
     if (nz === zoom) return;
@@ -448,6 +468,20 @@ class Store {
     const ay = cam.y + vy / zoom;
     this.set({ zoom: nz, cam: { x: Math.round(ax - vx / nz), y: Math.round(ay - vy / nz) } });
   }
+}
+
+/**
+ * Bench taken by the open guide card, in view pixels: [left, top]. A card that leaves room beside it
+ * takes the left; one as wide as a phone screen takes the top.
+ */
+function cardRoom(viewW: number): [number, number] {
+  if (typeof document === 'undefined') return [0, 0];
+  const card = document.querySelector<HTMLElement>('.tour:not(.folded)');
+  const board = card?.parentElement;
+  if (!card || !board?.clientWidth) return [0, 0];
+  const k = viewW / board.clientWidth;
+  const right = card.offsetLeft + card.offsetWidth;
+  return right < board.clientWidth * 0.6 ? [right * k, 0] : [0, (card.offsetTop + card.offsetHeight) * k];
 }
 
 export const defaultZoom = () => {

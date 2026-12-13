@@ -6,6 +6,7 @@ import { HandlePicker } from './ui/Handle';
 import { FullscreenButton } from './ui/parts';
 import { getLang, subscribeLang, t } from './i18n';
 import { Board, keys } from './board/Board';
+import { Tour } from './ui/Tour';
 import { CM_PER_TILE } from './board/iso';
 import { deleteSelection, duplicateSelection, moveSelection, rotateSelection } from './model/actions';
 import { store, useStore, useWorld, isBusy, useBusy } from './model/store';
@@ -151,6 +152,7 @@ function Editor() {
       <TopBar />
       {!viewing && <Library />}
       <Board>
+        <Tour />
         <PlaceHint />
         <SelBar />
         <Computing />

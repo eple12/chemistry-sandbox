@@ -1,3 +1,4 @@
+import { forgetDids } from '../model/tour';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { logoUrl } from '../art/logo';
 import { library, type Entry } from '../model/library';
@@ -73,6 +74,9 @@ function NameEdit({ value, onDone }: { value: string; onDone: (v: string | null)
 let tutorialPic: string | null = null;
 const tried = new Set<string>();
 
+/** The tutorial scene its card shows: the beaker on the hot plate. */
+const TUTORIAL_PIC = 2;
+
 function TutorialCard() {
   const [pic, setPic] = useState(tutorialPic);
   useEffect(() => {
@@ -80,14 +84,21 @@ function TutorialCard() {
     // drawn once, after the menu is up
     const t = setTimeout(() => {
       const exp = tutorialExperiment();
-      tutorialPic = benchPicture(timeline.at(exp, 1, exp.scenes[1].length), store.get(), placedIn(exp, 1));
+      const i = TUTORIAL_PIC;
+      tutorialPic = benchPicture(timeline.at(exp, i, exp.scenes[i].length), store.get(), placedIn(exp, i));
       setPic(tutorialPic);
     }, 50);
     return () => clearTimeout(t);
   }, [pic]);
   const exp = tutorialExperiment();
   return (
-    <div className="card example" onClick={() => store.open(tutorialExperiment(), null)}>
+    <div
+      className="card example"
+      onClick={() => {
+        forgetDids();
+        store.open(tutorialExperiment(), null);
+      }}
+    >
       <div className="cpic">{pic && <img src={pic} alt="" draggable={false} />}</div>
       <div className="cmeta">
         <span className="ctitle">

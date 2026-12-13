@@ -57,7 +57,7 @@ describe('headless lab', () => {
     expect(back.substances[0].M).toBeCloseTo(182.17, 1);
     expect(back.end().objects[0].contents!.dissolved[0].name).toBe('Sugar alcohol');
     const tut = Lab.tutorial();
-    expect(tut.experiment.scenes.length).toBe(8);
+    expect(tut.experiment.scenes.length).toBe(19);
     expect(tut.end(4).objects.length).toBeGreaterThan(2);
     expect(tut.steps(0)[0].step).toMatch(/^Place/);
   });

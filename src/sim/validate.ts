@@ -3,7 +3,7 @@ import { KIND } from '../apparatus/registry';
 import { reactionReady, type CustomReaction, type Term } from '../chem/custom';
 import { REAGENT } from '../chem/reagents';
 import { compId, phaseId, reagentId, substanceOk, type CustomSubstance } from '../chem/substances';
-import type { Experiment, Scene } from './timeline';
+import { DIDS, type Did, type Experiment, type Scene, type Task } from './timeline';
 import type { Op } from './world';
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -12,6 +12,25 @@ const ref = (v: unknown) => num(v) && Number.isInteger(v);
 const rec = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 export const MAX_SCENE_S = 3600;
+
+const OP_TYPES = ['place', 'move', 'rotate', 'remove', 'set', 'tare', 'add', 'transfer', 'empty', 'link', 'unlink'];
+
+function tasksOf(v: unknown): Task[] {
+  if (!Array.isArray(v)) return [];
+  const out: Task[] = [];
+  for (const x of v.slice(0, 20)) {
+    if (!rec(x) || !str(x.text) || !x.text.trim() || !rec(x.check)) continue;
+    const c = x.check;
+    const text = x.text.slice(0, 200);
+    if (str(c.did) && (DIDS as readonly string[]).includes(c.did)) out.push({ text, check: { did: c.did as Did } });
+    else if (str(c.op) && OP_TYPES.includes(c.op)) {
+      const check: { op: string; kind?: string; role?: string; key?: string; reagent?: string } = { op: c.op };
+      for (const k of ['kind', 'role', 'key', 'reagent'] as const) if (str(c[k])) check[k] = (c[k] as string).slice(0, 40);
+      out.push({ text, check });
+    }
+  }
+  return out;
+}
 
 function opOk(o: Record<string, unknown>, mine: ReadonlySet<string>): boolean {
   if (!ref(o.id) || !num(o.t) || (o.t as number) < 0) return false;
@@ -114,6 +133,7 @@ export function checkExperiment(x: unknown): Experiment | null {
       length: Math.max(1, Math.min(MAX_SCENE_S, s.length)),
       ops,
       ...(str(s.note) && s.note.trim() ? { note: s.note.slice(0, 600) } : {}),
+      ...(tasksOf(s.tasks).length ? { tasks: tasksOf(s.tasks) } : {}),
     });
   }
   const reactions: CustomReaction[] = [];
@@ -135,6 +155,7 @@ export function checkExperiment(x: unknown): Experiment | null {
     ...(substances.length ? { substances } : {}),
     ...namesOf(x.names),
     ...(Array.isArray(x.nameTags) && x.nameTags.length ? { nameTags: [...new Set(x.nameTags.filter(ref))].slice(0, 500) as number[] } : {}),
+    ...(ref(x.tour) ? { tour: x.tour as number } : {}),
   };
 }
 

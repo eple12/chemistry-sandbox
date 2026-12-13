@@ -1,3 +1,4 @@
+import { did } from '../model/tour';
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { deleteSelection, duplicateSelection, rotateSelection } from '../model/actions';
@@ -12,7 +13,10 @@ import { leaveToMenu } from '../model/thumb';
 import { setSheet, useLayout, useSheet } from './layout';
 import type { IconName } from '../art/icons';
 
-const exportJSON = () => exportExperiment(store.get().exp);
+const exportJSON = () => {
+  did('export');
+  exportExperiment(store.get().exp);
+};
 
 export function TopBar() {
   const title = useStore((s) => s.exp.title);

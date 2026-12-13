@@ -1,3 +1,4 @@
+import { did } from '../model/tour';
 import { useEffect, useRef } from 'react';
 import { Raster } from '../art/raster';
 import { heightMM, Z_PER_MM } from '../apparatus/geometry';
@@ -223,6 +224,7 @@ export function Board({ children }: { children?: React.ReactNode }) {
         const [a, b] = [...touches.values()];
         const m = mode;
         const nz = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round((m.z0 * Math.hypot(a.vx - b.vx, a.vy - b.vy)) / m.d0)));
+        if (nz !== m.z0) did('zoom');
         // the bench point that was under the fingers stays under them
         const ax0 = m.cam.x + m.mx / m.z0;
         const ay0 = m.cam.y + m.my / m.z0;

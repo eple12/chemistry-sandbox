@@ -13,6 +13,25 @@ export interface Scene {
   ops: Op[];
   /** A short guide shown above the steps (the tutorial uses it). */
   note?: string;
+  /** Things to try in this scene, ticked off as they are done (the tutorial uses them). */
+  tasks?: Task[];
+}
+
+/** Something done in the app that no step records. */
+export const DIDS = [
+  'play', 'scrub', 'speed', 'zoom', 'tlzoom', 'step', 'undo', 'redo', 'rotate', 'duplicate', 'remove', 'rename', 'nametag',
+  'reactions', 'reactionOff', 'reactionKin', 'substances', 'substanceNew', 'newScene', 'deleteStep', 'export',
+] as const;
+export type Did = (typeof DIDS)[number];
+
+/**
+ * A task is done by a step of its type the user added in its scene (on an object of that kind or role,
+ * setting that key, adding a reagent starting with that text), or by something done in the app.
+ */
+export type TaskCheck = { op: string; kind?: string; role?: string; key?: string; reagent?: string } | { did: Did };
+export interface Task {
+  text: string;
+  check: TaskCheck;
 }
 
 export interface Experiment {
@@ -28,6 +47,8 @@ export interface Experiment {
   nameTags?: number[];
   /** Names the user gave objects, by id; the rest go by kind and number. */
   names?: Record<string, string>;
+  /** Steps with an id from here on are the user's own: the tutorial's tasks count only those. */
+  tour?: number;
 }
 
 export const newExperiment = (): Experiment => ({

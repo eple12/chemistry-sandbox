@@ -1,3 +1,4 @@
+import { did } from '../model/tour';
 import { useEffect, useState, type ReactNode } from 'react';
 import { SheetClose } from './Compact';
 import { useSheet } from './layout';
@@ -420,12 +421,6 @@ function Procedure({ w, exp }: { w: World; exp: Experiment }) {
   const failed = new Set(w.failed);
   return (
     <>
-      {scene.note && (
-        <>
-          <div className="sub">{t('Guide')}</div>
-          <div className="guide">{scene.note}</div>
-        </>
-      )}
       <div className="sub">{t('Steps')}</div>
       {!scene.ops.length && <div className="row dim">{t('Drag apparatus onto the bench')}</div>}
       {scene.ops.map((op, i) => (
@@ -434,6 +429,7 @@ function Procedure({ w, exp }: { w: World; exp: Experiment }) {
           className={'step' + (op.t <= now ? '' : ' later') + (failed.has(op.id) ? ' bad' : '')}
           onClick={() => {
             store.seek(op.t);
+            did('step');
             const id = target(op);
             if (id !== null) store.set({ selection: [id] });
           }}
@@ -449,6 +445,7 @@ function Procedure({ w, exp }: { w: World; exp: Experiment }) {
             onClick={() => {
               const ops = scene.ops.filter((o) => o.id !== op.id);
               store.updateScene(si, { ops });
+              did('deleteStep');
             }}
           />
         </div>

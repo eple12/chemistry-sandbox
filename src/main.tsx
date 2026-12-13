@@ -20,7 +20,9 @@ whenGlyphsLoad(() => store.set({ computed: store.get().computed + 1 }));
 
 // Handle for checks in the browser console during development.
 if (import.meta.env.DEV)
-  Promise.all([import('./model/store'), import('./cloud/cloud')]).then(([m, c]) => Object.assign(window, { __store: m.store, __cloud: c.devCloud }));
+  Promise.all([import('./model/store'), import('./cloud/cloud'), import('./ui/layout')]).then(([m, c, l]) =>
+    Object.assign(window, { __store: m.store, __cloud: c.devCloud, __sheet: l.setSheet }),
+  );
 
 // Leaving the page keeps the latest work and its picture.
 const keep = () => store.get().screen === 'editor' && saveThumb();

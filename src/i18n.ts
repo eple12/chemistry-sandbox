@@ -430,22 +430,103 @@ const KO: Record<string, string> = {
   Distil: '증류',
   'Your reaction': '나만의 반응',
   'Silver from iron(II)': '철(II)로 은 석출',
-  'Drag apparatus and chemicals from the left onto the bench. Here a beaker goes on the balance, Tare zeroes it, and copper sulfate is weighed in. Drag the timeline to replay every step.':
-    '왼쪽에서 기구와 시약을 실험대로 끌어오세요. 여기서는 비커를 전자저울에 올리고, 영점을 맞춘 뒤 황산 구리를 달아 넣습니다. 타임라인을 끌면 모든 단계를 다시 볼 수 있습니다.',
-  'Drop a vessel on the hot plate, then select the plate to set Heat and Stir. A thermometer dropped into the liquid shows its temperature. Press play, or pick x10 to go faster.':
-    '용기를 가열 교반기에 올린 뒤, 가열 교반기를 선택해 가열 온도와 교반을 정하세요. 온도계를 액체에 꽂으면 온도가 표시됩니다. 재생을 누르거나 x10을 고르면 빠르게 진행됩니다.',
-  'Drag a pipette onto a vessel to fill it, then onto another to empty it. Sodium hydroxide turns the blue solution into a blue solid. Select the beaker to see its pH, ions and solids.':
-    '홀피펫을 용기에 끌어다 놓으면 용액을 채우고, 다른 용기에 놓으면 내보냅니다. 수산화 나트륨을 넣으면 파란 용액에서 파란 고체가 생깁니다. 비커를 선택하면 pH와 이온, 고체를 볼 수 있습니다.',
-  'A new scene starts where the last one ended. Strong heat turns copper(II) hydroxide into black copper(II) oxide. The + beside the scene tabs adds the next scene.':
-    '새 장면은 앞 장면이 끝난 상태에서 시작합니다. 세게 가열하면 수산화 구리(II)가 검은 산화 구리(II)로 바뀝니다. 장면 탭 옆의 +로 다음 장면을 추가합니다.',
+  'Try it': '해 보기',
+  Fold: '접기',
+  'Arrange': '정리하기',
+  'Filter': '거르기',
+  'Evaporate': '증발',
+  'Spin down': '원심분리',
+  'Measure volume': '부피 재기',
+  'Light': '빛으로 재기',
+  'Sugar': '설탕물',
+  'Heat of reaction': '반응열',
+  'Baths': '수조',
+  'Your substance': '나만의 물질',
+  'Keep it': '저장과 공유',
+  'Press play, or drag the timeline to see each step. Apparatus goes on the bench and chemicals into vessels, from the Apparatus and Chemicals lists. Tare zeroes the balance.':
+    '재생을 누르거나 타임라인을 끌어 단계를 하나씩 보세요. 기구 목록에서 기구를 실험대에 놓고, 시약 목록에서 시약을 용기에 넣습니다. 영점을 누르면 저울이 0이 됩니다.',
+  'Select an object for its buttons: rotate, duplicate, remove. In its panel, type a new name, and Name on bench shows it. Undo takes back any change.':
+    '물체를 선택하면 회전, 복제, 삭제 버튼이 나옵니다. 속성 창에서 이름을 새로 적을 수 있고, 이름 표시를 켜면 실험대에 이름이 보입니다. 실행 취소로 어떤 변경이든 되돌릴 수 있습니다.',
+  'Drop a vessel on the hot plate, then select the plate to set Heat and Stir. A thermometer dropped into the liquid shows its temperature.':
+    '용기를 가열 교반기에 올린 뒤 가열 교반기를 선택해 가열과 교반을 정하세요. 온도계를 액체에 꽂으면 온도가 보입니다.',
+  'Drag a pipette or dropper onto a vessel to fill it, then onto another to empty it. Sodium hydroxide turns the blue solution into a blue solid. Select the beaker to see its pH, ions and solids.':
+    '홀피펫이나 스포이트를 용기에 끌어다 놓으면 채워지고, 다른 용기에 놓으면 비워집니다. 수산화 나트륨을 넣으면 파란 용액에서 파란 고체가 생깁니다. 비커를 선택하면 pH와 이온, 고체를 볼 수 있습니다.',
+  "Strong heat turns copper(II) hydroxide into black copper(II) oxide. The Scene panel lists this scene's steps: tap one to jump to it. Zoom the timeline in for long scenes.":
+    '세게 가열하면 수산화 구리(II)가 검은 산화 구리(II)로 바뀝니다. 장면 창에 이 장면의 단계가 있으니, 단계를 누르면 그 시점으로 갑니다. 긴 장면은 타임라인을 확대해 보세요.',
+  'A vessel dropped on the top half of a funnel pours into it; one dropped on the lower half sits under it. The black solid stays on the paper. Pick Buchner in the apparatus list for the other funnel.':
+    '용기를 깔때기 위쪽에 놓으면 깔때기에 붓고, 아래쪽에 놓으면 그 밑에 받칩니다. 검은 고체는 거름종이에 남습니다. 기구 목록에서 뷰흐너를 고르면 다른 깔때기를 쓸 수 있습니다.',
+  'The clear filtrate is sodium sulfate in water. Boiled dry in an evaporating dish, the salt is left behind.':
+    '맑게 걸러진 액체는 황산 나트륨 수용액입니다. 증발 접시에서 끓여 말리면 염이 남습니다.',
+  'Barium sulfate is too fine to settle on its own. A test tube in the centrifuge, spun fast, packs it to the bottom.':
+    '황산 바륨은 너무 고와서 저절로 가라앉지 않습니다. 시험관을 원심분리기에 넣고 빠르게 돌리면 바닥에 모입니다.',
+  'A measuring cylinder is quick; a volumetric flask is exact at its mark. Here 20 mL of 0.5 M copper sulfate is made up to 100 mL, 0.1 M, for the next scene.':
+    '눈금실린더는 빠르고, 부피 플라스크는 표선에서 정확합니다. 여기서는 0.5 M 황산 구리 20 mL를 100 mL로 묽혀, 다음 장면에 쓸 0.1 M 용액을 만듭니다.',
+  'A cuvette goes in the spectrophotometer. Blank it with water, then read the sample: copper absorbs orange-red light, near 620 nm. The turbidimeter reads how cloudy a sample is.':
+    '큐벳을 분광광도계에 넣고 물로 바탕 보정을 한 뒤 시료를 잽니다. 구리 이온은 620 nm 근처의 주황빛 빨간색을 흡수합니다. 탁도계는 시료가 얼마나 뿌연지 잽니다.',
+  'The analytical balance weighs to 0.1 mg. Sugar water turns polarised light and bends light more than water: the polarimeter and refractometer each have their own cell to pour into.':
+    '분석용 저울은 0.1 mg까지 잽니다. 설탕물은 편광을 회전시키고 물보다 빛을 더 많이 꺾습니다. 편광계와 굴절계에는 각자 셀이 있어 시료를 부어 넣습니다.',
+  'The calorimeter keeps heat in: acid meets base and the thermometer climbs. The conductivity meter shows ions: salt dissolving in pure water sends it up.':
+    '열량계는 열이 빠져나가지 않게 막습니다. 산과 염기가 만나면 온도가 올라갑니다. 전기 전도도 측정기는 이온을 보여 줍니다. 순수한 물에 소금이 녹으면 값이 올라갑니다.',
+  'A water bath holds its set temperature, from 15 to 95 °C; an ice bath holds 0 °C. Both warm or cool what stands in them, gently.':
+    '항온 수조는 15~95 °C 사이에서 정한 온도를, 얼음 수조는 0 °C를 유지합니다. 안에 놓인 용기를 천천히 데우거나 식힙니다.',
   'Base and phenolphthalein in the flask, acid in the burette. Select the burette and set Flow; the pink fades near 25 mL. A flask dropped on the lower half of the stand sits under the tip.':
     '삼각 플라스크에는 염기와 페놀프탈레인이, 뷰렛에는 산이 들어 있습니다. 뷰렛을 선택해 유량을 정하면 25 mL 근처에서 분홍색이 사라집니다. 플라스크를 스탠드 아래쪽에 놓으면 뷰렛 끝 바로 아래에 자리 잡습니다.',
-  'Select a vessel, press Connect tube, then click the vessel the gas should go to. Carbon dioxide from the marble turns the limewater milky.':
-    '용기를 선택하고 관 연결을 누른 뒤, 기체를 보낼 용기를 누르세요. 대리석에서 나온 이산화 탄소가 석회수를 뿌옇게 만듭니다.',
+  'Select a vessel, press Connect tube, then pick where the gas should go. Carbon dioxide from the marble turns the limewater milky; hydrogen from magnesium fills the gas syringe.':
+    '용기를 선택하고 관 연결을 누른 뒤, 기체를 보낼 곳을 고르세요. 대리석에서 나온 이산화 탄소는 석회수를 뿌옇게 하고, 마그네슘에서 나온 수소는 기체 주사기를 채웁니다.',
   'The heating mantle boils water and ethanol; the condenser cools the vapour into the flask below it. Run it at x60, then select the receiver and compare it with the boiling flask.':
     '가열 맨틀이 물과 에탄올을 끓이고, 냉각기가 증기를 식혀 아래 플라스크에 모읍니다. x60으로 진행한 뒤 받는 플라스크를 선택해 끓는 플라스크와 비교해 보세요.',
-  'The flask button at the top opens Reactions, where you can write your own. The silver here comes from one written there: switch it off and this tube stays clear. Open and Export keep experiments as files.':
-    '위쪽의 플라스크 버튼을 누르면 반응 창이 열리고, 반응을 직접 쓸 수 있습니다. 여기서 생기는 은은 그 창에 적힌 반응에서 나옵니다. 그 반응을 끄면 시험관이 맑게 남습니다. JSON 열기와 내보내기로 실험을 파일로 보관할 수 있습니다.',
+  'My substances, first in the Chemicals list, opens an editor: give a substance a formula, molar mass, density, how well it dissolves and a colour. It then works like any other chemical.':
+    '시약 목록 맨 위의 내 물질에서 편집 창을 엽니다. 화학식, 몰질량, 밀도, 용해도, 색을 정하면 다른 시약처럼 쓸 수 있습니다.',
+  'Reactions, at the top or in the menu, holds reactions you write. The silver here comes from one written there. An order or a ΔG° is optional: with ΔG° the reaction also runs back and stops at equilibrium.':
+    '위쪽 버튼이나 메뉴의 반응에서 직접 쓴 반응을 다룹니다. 여기서 생기는 은은 거기 적힌 반응에서 나옵니다. 차수와 ΔG°는 넣지 않아도 됩니다. ΔG°를 넣으면 역반응도 일어나 평형에서 멈춥니다.',
+  'A changed tutorial is saved under My experiments. A scene is one stretch of time; add one with + beside the tabs. Export keeps the experiment as a file. Signed in, Share link makes a link, and members with a rank post to the Gallery.':
+    '바꾼 튜토리얼은 내 실험에 저장됩니다. 장면은 이어지는 한 구간이며, 장면 탭 옆의 +로 추가합니다. 내보내기로 실험을 파일로 보관하고, 로그인하면 링크로 공유할 수 있습니다. 등급이 있는 회원은 갤러리에 올릴 수 있습니다.',
+  'Play the scene': '장면 재생하기',
+  'Drag the timeline back': '타임라인을 뒤로 끌기',
+  'Put a vessel on the bench': '실험대에 용기 놓기',
+  'Add a chemical to a vessel': '용기에 시약 넣기',
+  'Select the balance and press Tare': '저울을 선택해 영점 누르기',
+  'Zoom the bench in or out': '실험대 확대하거나 축소하기',
+  'Rotate a device, like the balance': '저울 같은 장치 회전하기',
+  'Duplicate an object': '물체 복제하기',
+  'Remove the copy': '복제한 물체 삭제하기',
+  'Undo a change': '실행 취소하기',
+  'Redo it': '다시 실행하기',
+  'Rename an object': '물체 이름 바꾸기',
+  'Show its name on the bench': '실험대에 이름 표시하기',
+  "Change the plate's Heat": '가열 교반기의 가열 온도 바꾸기',
+  'Switch Stir on or off': '교반 켜거나 끄기',
+  'Change the playback speed': '재생 속도 바꾸기',
+  'Put a thermometer or pH meter in a liquid': '액체에 온도계나 pH 측정기 꽂기',
+  'Fill a pipette, then empty it': '홀피펫을 채웠다가 비우기',
+  'Add drops with the dropper': '스포이트로 몇 방울 넣기',
+  'Pour one vessel into another: drag it onto the other': '용기를 다른 용기에 끌어다 붓기',
+  'Jump to a step from the list': '단계 목록에서 한 단계로 이동하기',
+  'Zoom the timeline in': '타임라인 확대하기',
+  'Pour something into the funnel': '깔때기에 부어 거르기',
+  'Pour something into the dish': '증발 접시에 붓기',
+  'Set the centrifuge Speed': '원심분리기 회전 속도 정하기',
+  'Fill the volumetric flask': '부피 플라스크에 시약 넣기',
+  'Change the wavelength': '파장 바꾸기',
+  'Blank the spectrophotometer': '분광광도계 바탕 보정하기',
+  'Fill a cuvette': '큐벳 채우기',
+  'Pour a sample into the polarimeter or refractometer': '편광계나 굴절계에 시료 붓기',
+  'Put the conductivity meter in a liquid': '액체에 전기 전도도 측정기 꽂기',
+  'Set the water bath': '항온 수조 온도 정하기',
+  'Set the burette Flow': '뷰렛 유량 정하기',
+  'Connect a tube': '관 연결하기',
+  'Remove a tube': '관 빼기',
+  'Reset the gas syringe': '기체 주사기 초기화하기',
+  "Turn the mantle's Heat down": '가열 맨틀 온도 낮추기',
+  'Open My substances': '내 물질 열기',
+  'Make a substance, or start from an example': '새 물질을 만들거나 예시에서 시작하기',
+  'Add it to a vessel': '만든 물질을 용기에 넣기',
+  'Open Reactions': '반응 창 열기',
+  'Switch the reaction off: this tube stays clear': '반응을 끄고 시험관이 맑게 남는지 보기',
+  'Give a reactant an order, or the reaction a ΔG°': '반응물 차수나 ΔG° 넣어 보기',
+  'Add a scene': '장면 추가하기',
+  'Delete a step you added': '직접 추가한 단계 지우기',
+  'Export it as a file': '파일로 내보내기',
 };
 
 if (typeof document !== 'undefined') document.documentElement.lang = lang;

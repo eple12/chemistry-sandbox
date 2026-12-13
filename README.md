@@ -145,7 +145,7 @@ Construction and files:
 | --- | --- | --- |
 | `new Lab()` | | A new experiment with one empty 60 s scene. |
 | `new Lab(experiment)`, `Lab.fromJSON(text)` | | Opens an experiment file. Throws if it is not one. |
-| `Lab.tutorial()` | | The built-in eight-scene tutorial. |
+| `Lab.tutorial()` | | The built-in tutorial: a scene for each part of the app, 19 in all. |
 | `toJSON()` | experiment | The file the app opens. |
 | `title(text)` | this | |
 

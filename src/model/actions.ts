@@ -1,4 +1,5 @@
 // Editing the bench: every change becomes ops at the playhead.
+import { did } from './tour';
 import { brimML, footprint, rotateOffset, slotOf } from '../apparatus/geometry';
 import { isContainer, KIND, variantOf } from '../apparatus/registry';
 import { liquidML } from '../chem/mixture';
@@ -129,12 +130,15 @@ export function rotateSelection(w: World, dir: 1 | -1) {
     if (!benchFree(w, o.kind, o.variant, rot, o.x, o.y, ignore)) continue;
     ops.push({ type: 'rotate', obj: id, rot });
   }
-  if (ops.length) store.record(ops);
+  if (!ops.length) return;
+  did('rotate');
+  store.record(ops);
 }
 
 export function deleteSelection(w: World) {
   const ids = store.get().selection.filter((id) => w.objs[id]);
   if (!ids.length) return;
+  did('remove');
   store.record(
     ids.map((id) => ({ type: 'remove', obj: id })),
     { selection: [] },
@@ -144,6 +148,7 @@ export function deleteSelection(w: World) {
 export function duplicateSelection(w: World) {
   const rs = roots(w, store.get().selection).filter((id) => w.objs[id].on === null);
   if (!rs.length) return;
+  did('duplicate');
   const ops: OpBody[] = [];
   const made: number[] = [];
   const taken: { kind: string; variant: string; rot: number; x: number; y: number }[] = [];

@@ -1,3 +1,4 @@
+import { did } from '../model/tour';
 import { useEffect, useRef, useState } from 'react';
 import { useLayout } from './layout';
 import { t as tr } from '../i18n';
@@ -95,6 +96,7 @@ function Scrubber() {
     return [a, a + w];
   };
   const zoomAt = (at: number, factor: number) => {
+    if (factor < 1) did('tlzoom');
     const w = span * factor;
     const f = span > 0 ? (at - v0) / span : 0.5;
     setWin(clampWin(at - f * w, at - f * w + w));
@@ -130,6 +132,7 @@ function Scrubber() {
     const f = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
     store.set({ playing: false });
     store.seek(v0 + f * span);
+    did('scrub');
   };
   const pct = (x: number) => `${((x - v0) / span) * 100}%`;
   const inView = (x: number) => x >= v0 - 1e-9 && x <= v1 + 1e-9;
