@@ -14,6 +14,9 @@ rules_version = '2';
 //                   a poster can take down their own, ADMIN and the CREATOR can take down any,
 //                   pin posts to the top and file them in gallery folders (pinned, folder).
 // galleryMeta/folders  the gallery's folders: anyone can read, ADMIN and the CREATOR change.
+// feedback/{id}     bug reports and update suggestions to the CREATOR: anyone signed in sends one
+//                   under their own account; only the CREATOR reads them, marks them read and
+//                   removes them. Nobody changes what was sent.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -123,6 +126,28 @@ service cloud.firestore {
         && (!('folder' in request.resource.data) || request.resource.data.folder == null
             || (request.resource.data.folder is string && request.resource.data.folder.size() <= 40)));
       allow delete: if signedIn() && (resource.data.owner == request.auth.uid || admin());
+    }
+
+    function sized(v, lo, hi) { return v is string && v.size() >= lo && v.size() <= hi; }
+
+    match /feedback/{id} {
+      allow read, delete: if creator();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['kind', 'title', 'what', 'how', 'expect', 'env', 'uid', 'name', 'handle', 'at', 'read'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.kind in ['bug', 'idea']
+        && sized(request.resource.data.title, 4, 120)
+        && sized(request.resource.data.what, 20, 4000)
+        && sized(request.resource.data.how, 20, 4000)
+        && sized(request.resource.data.expect, 0, 2000)
+        && sized(request.resource.data.env, 0, 600)
+        && sized(request.resource.data.name, 0, 80)
+        && (request.resource.data.handle == null || handleOk(request.resource.data.handle))
+        && request.resource.data.at == request.time
+        && request.resource.data.read == false;
+      allow update: if creator()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read is bool;
     }
 
     match /galleryMeta/{doc} {

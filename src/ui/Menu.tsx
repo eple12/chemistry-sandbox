@@ -13,15 +13,19 @@ import type { IconName } from '../art/icons';
 import { APP_NAME } from './Splash';
 import { scenes, when } from './when';
 import { GalleryView, MembersView, PostPop, RankBadge } from './Gallery';
+import { FeedbackView, InboxView, UnreadMark } from './Feedback';
+import { isCreator, refreshUnread } from '../cloud/feedback';
 import { canManage, canPost } from '../cloud/gallery';
 import { at, openHandlePicker } from './Handle';
 import { getLang, setLang, t as tr, type Lang } from '../i18n';
 import { cloudState, share, signIn, signOut, syncNow, unshare, useCloud } from '../cloud/cloud';
 
-/** 'all', a folder id, or 'gallery' / 'members'. */
+/** 'all', a folder id, or 'gallery' / 'members' / 'feedback' / 'inbox'. */
 type Place = string;
 const GALLERY = 'gallery';
 const MEMBERS = 'members';
+const FEEDBACK = 'feedback';
+const INBOX = 'inbox';
 /** Back from an experiment, the menu shows where it was. */
 let lastPlace: Place = 'all';
 
@@ -449,7 +453,12 @@ export function Menu() {
     lastPlace = p;
     pick(p);
   };
-  const browsing = place === GALLERY || (place === MEMBERS && canManage());
+  const creator = !!cloud.user && isCreator();
+  const browsing = place === GALLERY || place === FEEDBACK || (place === MEMBERS && canManage()) || (place === INBOX && creator);
+  // the CREATOR sees at once whether anything new was sent
+  useEffect(() => {
+    if (creator) void refreshUnread();
+  }, [creator]);
   const [renaming, setRenaming] = useState(false);
   const [dropping, setDropping] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -533,8 +542,21 @@ export function Menu() {
                   <span className="fname">{tr('Members')}</span>
                 </button>
               )}
+              {creator && (
+                <button className={'fitem' + (place === INBOX ? ' on' : '')} onClick={() => setPlace(INBOX)}>
+                  <Icon name="mail" />
+                  <span className="fname">{tr('Messages')}</span>
+                  <UnreadMark />
+                </button>
+              )}
             </div>
           </>
+        )}
+        {cloud.on && !creator && (
+          <button className={'mbtn report' + (place === FEEDBACK ? ' on' : '')} onClick={() => setPlace(FEEDBACK)}>
+            <Icon name="flag" />
+            {tr('Report a bug or suggest an update')}
+          </button>
         )}
         <div className="spacer" />
         <Account />
@@ -555,6 +577,8 @@ export function Menu() {
       <main className="mmain">
         {place === GALLERY && <GalleryView />}
         {place === MEMBERS && browsing && <MembersView />}
+        {place === FEEDBACK && <FeedbackView />}
+        {place === INBOX && browsing && <InboxView />}
         {place === 'all' && (
           <section>
             <div className="mhead">
