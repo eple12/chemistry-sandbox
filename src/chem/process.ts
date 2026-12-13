@@ -433,7 +433,12 @@ function exchange(m: Mixture, closed: NonNullable<StepEnv['closed']>, dt: number
     if (c <= 0 && nh <= 0) continue;
     // where the two would settle: the molecule shared between the liquid and the gas over it
     const ceq = (c * V + nh) / (V + closed.L / (RT * kH));
-    const tau = c > kH * closed.P ? 1.5 : stir ? 200 : 1200;
+    // two films: the liquid side (tL, faster stirred) and the gas side (tG); a very soluble gas is
+    // held back only by the gas getting to the surface, so it goes in within a minute
+    const H = RT * kH;
+    const tL = stir ? 200 : 1200;
+    const tG = 30;
+    const tau = c > kH * closed.P ? 1.5 : (tL / V + (H * tG) / closed.L) / (1 / V + H / closed.L);
     let d = (c - ceq) * V * (1 - Math.exp(-dt / tau));
     d = Math.max(-nh, Math.min(max, d));
     if (Math.abs(d) <= 1e-15) continue;

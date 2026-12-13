@@ -16,6 +16,21 @@ function exp(scenes: Op[][], lengths?: number[]): Experiment {
 }
 
 describe('world and timeline', () => {
+  it('stands a thing on a host placed after it at the same instant', () => {
+    // a beaker put down, then a hot plate, then the beaker moved onto it: one place op that names
+    // a host not yet there when it runs
+    const e = exp([
+      [
+        op(0, { type: 'place', obj: 1, kind: 'beaker', variant: '250', x: 10, y: 10, rot: 0, on: 2 }),
+        op(0, { type: 'add', obj: 1, reagent: 'water', amount: 50 }),
+        op(0, { type: 'place', obj: 2, kind: 'hotplate', variant: '', x: 10, y: 10, rot: 0, on: null }),
+      ],
+    ]);
+    const w = new Timeline().at(e, 0, 0);
+    expect(w.objs[1].on).toBe(2);
+    expect(liquidML(w.objs[1].mix!)).toBeGreaterThan(49);
+  });
+
   it('places, adds and reacts over time', () => {
     const e = exp([
       [

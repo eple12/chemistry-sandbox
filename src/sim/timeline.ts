@@ -95,10 +95,23 @@ interface SceneCache {
 
 /** Apply ops with tick in (from, to]. `from` = -1 includes tick 0. */
 function applyRange(w: World, ops: Op[], from: number, to: number) {
+  // a thing set on a host placed later at the same instant goes onto it once the host is there
+  let late: Op[] = [];
   for (const op of ops) {
     const k = tick(op.t);
-    if (k > from && k <= to) applyOp(w, op);
+    if (k <= from || k > to) continue;
+    if (late.length && tick(late[0].t) !== k) late = settle(w, late);
+    if (op.type === 'place' && op.on !== null && !w.objs[op.on]) late.push(op);
+    applyOp(w, op);
   }
+  settle(w, late);
+}
+
+function settle(w: World, late: Op[]): Op[] {
+  for (const op of late)
+    if (op.type === 'place' && op.on !== null && w.objs[op.on] && w.objs[op.obj]?.on === null)
+      applyOp(w, { id: op.id, t: op.t, type: 'move', obj: op.obj, x: op.x, y: op.y, on: op.on });
+  return [];
 }
 
 /** Earliest tick at which two op lists (sorted by t) differ; Infinity when they are the same. */

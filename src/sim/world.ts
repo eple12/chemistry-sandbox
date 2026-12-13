@@ -48,6 +48,8 @@ export interface Obj {
   head?: Record<string, number>;
   /** When the stopper was blown out by the pressure, s. */
   popped?: number;
+  /** With a tube out: air over the contents, mol. Warmed, or pushed by vapour, it goes down the tube. */
+  air?: number;
 }
 
 export interface Link {
@@ -245,6 +247,12 @@ function applyBody(w: World, op: OpBody): boolean {
       const o = w.objs[op.obj];
       const r = REAGENT[op.reagent];
       if (!o?.mix || !r || !(op.amount > 0)) return false;
+      if (r.gas && holds(w, o)) {
+        // a shut vessel holds it at once over the contents; it dissolves from there as it would
+        const head = (o.head ??= {});
+        head[r.gas] = (head[r.gas] ?? 0) + op.amount / MOLAR_GAS_ML;
+        return true;
+      }
       if (r.gas) {
         // bubbled through the contents over the next step: some dissolves, the rest goes on
         // through any tube, or out into the room
@@ -388,12 +396,24 @@ function trap(w: World, o: Obj, gasOut: Record<number, Record<string, number>>) 
     return;
   }
   if (tubeOut(w, o)) {
-    if (!o.head) return;
     const g = (gasOut[o.id] ??= {});
-    for (const [k, v] of Object.entries(o.head)) g[k] = (g[k] ?? 0) + v;
+    for (const [k, v] of Object.entries(o.head ?? {})) g[k] = (g[k] ?? 0) + v;
     delete o.head;
+    // the air over the contents at 1 atm, less the vapour of the liquid: what it cannot hold goes on
+    // down the tube (steam drives it all out), and room air comes back in as it cools
+    const m = o.mix;
+    const T = m?.T ?? T_ROOM;
+    const pv = m && liquidML(m) > 0.01 ? Math.min(1, vaporPressure(m)) : 0;
+    const fits = ((1 - pv) * (headSpaceML(o) / 1000)) / (0.082057 * T);
+    const out = (o.air ?? fits) - fits;
+    if (out > 0) {
+      g.N2 = (g.N2 ?? 0) + out * 0.79;
+      g.O2 = (g.O2 ?? 0) + out * 0.21;
+    }
+    o.air = fits;
     return;
   }
+  delete o.air;
   const g = gasOut[o.id];
   if (g)
     for (const [k, v] of Object.entries(g)) {

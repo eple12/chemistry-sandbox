@@ -188,8 +188,34 @@ describe('stoppered vessels', () => {
     nh.place('erlenmeyer', { variant: 250, as: 'f' });
     nh.add('f', 'water', 100).stopper('f');
     nh.wait(1).add('f', 'Ammonia gas', 100);
-    nh.sceneInfo({ length: 3600 });
-    expect(nh.read('f', { t: 3600 }).contents!.gasInsideML?.NH3 ?? 0).toBeLessThan(0.5);
+    nh.sceneInfo({ length: 600 });
+    expect(nh.read('f', { t: 600 }).contents!.gasInsideML?.NH3 ?? 0).toBeLessThan(0.5);
+  });
+
+  it('hold gas from a cylinder at once', () => {
+    const lab = new Lab();
+    lab.place('erlenmeyer', { variant: 250, as: 'f' });
+    lab.add('f', 'water', 100).stopper('f');
+    lab.wait(1).add('f', 'gas:O2', 10);
+    expect(lab.read('f', { t: 1 }).contents!.gasInsideML!.O2).toBeCloseTo(10, 1);
+  });
+
+  it('push their air down a tube as they warm, and all of it once they boil', () => {
+    const lab = new Lab();
+    lab.place('hotplate', { as: 'hp' });
+    lab.place('roundflask', { variant: 100, on: 'hp', as: 'f' });
+    lab.add('f', 'water', 60);
+    lab.place('syringe', { as: 's' });
+    lab.tube('f', 's');
+    lab.heat('hp', 300);
+    lab.sceneInfo({ length: 1500 });
+    const f = lab.read('f', { t: 1500 }).contents!;
+    const got = lab.read('s', { t: 1500 }).reading!.value;
+    // the air over the water (about the head space), steam not counted: it condenses in the cold tube
+    expect(f.waterML).toBeLessThan(59);
+    expect(got).toBeGreaterThan(40);
+    expect(got).toBeLessThan(75);
+    expect(lab.read('s', { t: 1500 }).reading!.text).toMatch(/N2 .*O2/);
   });
 
   it('do not boil when shut: the pressure climbs to the limit set and the stopper flies', () => {
