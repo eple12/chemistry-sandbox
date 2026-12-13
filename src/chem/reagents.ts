@@ -9,7 +9,9 @@ export interface Reagent {
   name: string;
   /** Short formula label for the list. */
   label: string;
-  group: 'Solids' | 'Solutions' | 'Liquids' | 'Indicators' | 'Mine';
+  group: 'Solids' | 'Solutions' | 'Liquids' | 'Gases' | 'Indicators' | 'Mine';
+  /** A gas, bubbled into the vessel through a tube from a cylinder; the amount is mL at 25 °C. */
+  gas?: string;
   unit: Unit;
   /** Default amount offered when adding. */
   amount: number;
@@ -121,6 +123,14 @@ export const REAGENTS: Reagent[] = [
   R({ id: 'H2SO4-conc', name: 'Sulfuric acid 98%', label: 'H2SO4 conc.', group: 'Liquids', unit: 'mL', amount: 5, swatch: 0xf4f2e8, make: liquidOf('H2SO4(l)') }),
   R({ id: 'AcOH-glacial', name: 'Glacial acetic acid', label: 'CH3COOH', group: 'Liquids', unit: 'mL', amount: 5, swatch: 0xf4f4f0, make: liquidOf('AcOH(l)') }),
   R({ id: 'EtOH', name: 'Ethanol', label: 'C2H5OH', group: 'Liquids', unit: 'mL', amount: 10, swatch: 0xf4f4f0, make: liquidOf('EtOH(l)') }),
+  // gases from cylinders
+  ...([
+    ['H2', 'Hydrogen'],
+    ['O2', 'Oxygen'],
+    ['N2', 'Nitrogen'],
+    ['CO2', 'Carbon dioxide'],
+    ['NH3', 'Ammonia gas'],
+  ] as const).map(([g, name]) => R({ id: 'gas:' + g, name, label: g, group: 'Gases', unit: 'mL', amount: 100, swatch: 0xf4f4f0, gas: g, make: () => emptyMixture() })),
   // solids
   ...[
     'NaCl', 'NaOH', 'KNO3', 'NH4NO3', 'NH4Cl', 'NaHCO3', 'Na2CO3', 'NaAc', 'CuSO4.5H2O', 'KI', 'KMnO4', 'CaCO3',

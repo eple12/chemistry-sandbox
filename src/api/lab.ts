@@ -3,12 +3,13 @@
 import { footprint, rotateOffset, slotOf } from '../apparatus/geometry';
 import { isContainer, KIND, KINDS, variantOf, type Kind, type Role } from '../apparatus/registry';
 import { balance, deltaH, kindOf, reactionReady, speciesList, type CustomReaction, type Term } from '../chem/custom';
-import { COMPONENTS, PHASES } from '../chem/data';
+import { COMPONENTS, GASES, MOLAR_GAS_ML, PHASES } from '../chem/data';
 import { liquidColor, liquidML, massG, speciate } from '../chem/mixture';
 import { REAGENT, REAGENTS, type Reagent } from '../chem/reagents';
 import {
   applySubstances,
   blankSubstance,
+  gasRho,
   freshSubstanceId,
   molarMass,
   PRESETS,
@@ -388,7 +389,8 @@ export class Lab {
 
   // ---- contents ----
 
-  /** Add a reagent (id, name or label from the catalog, or a substance you made). Amount in its unit: g, mL or drops. */
+  /** Add a reagent (id, name or label from the catalog, or a substance you made). Amount in its unit: g, mL or drops.
+   *  A gas (gas:CO2) is bubbled through the contents: its amount is mL of gas at 25 °C. */
   add(ref: Ref, reagent: string, amount: number): this {
     const w = this.world();
     const ob = this.objAt(w, ref);
@@ -396,7 +398,7 @@ export class Lab {
     const r = this.reagentOrThrow(reagent);
     if (!(amount > 0) || amount >= 1e5) throw new LabError(`Amount ${amount} is not a positive number below 100000.`);
     const amt = r.unit === 'drops' ? Math.round(amount) : amount;
-    if (r.unit === 'mL') this.warnOverflow(ob, amt);
+    if (r.unit === 'mL' && !r.gas) this.warnOverflow(ob, amt);
     this.push([{ type: 'add', obj: ob.id, reagent: r.id, amount: amt }]);
     return this;
   }
@@ -512,7 +514,8 @@ export class Lab {
 
   /**
    * Define a molecular substance (dissolves without splitting into ions, or not at all). Give a preset key
-   * ("Glucose", "Urea", "Glycerol", "Naphthalene") or the values. Returns the reagent id to add() it with.
+   * ("Glucose", "Urea", "Glycerol", "Sulfur dioxide", "Naphthalene") or the values. state 'g' makes a gas:
+   * added in mL, it bubbles through and what does not dissolve leaves. Returns the reagent id to add() it with.
    */
   substance(spec: string | SubstanceSpec): string {
     let base: Omit<CustomSubstance, 'id'>;
@@ -527,6 +530,7 @@ export class Lab {
       if (!M) throw new LabError('Give a formula or a molar mass M.');
       const state = spec.state ?? 's';
       base = { ...blankSubstance(), miscible: false, ...spec, M, state, formula: spec.formula ?? '' };
+      if (state === 'g' && spec.rho === undefined) base.rho = gasRho(M);
       if (state === 'l' && spec.miscible === undefined && spec.solubility === undefined) base.miscible = true;
       if (spec.name.trim() === '') throw new LabError('A substance needs a name.');
     }
@@ -869,9 +873,9 @@ export class Lab {
     const want = m?.[2];
     const groupOk = (g: string, sp: string) =>
       !want ||
-      (want === 'aq' && (g === 'Dissolved' || (g === 'My substances' && !sp.startsWith('ph:')))) ||
+      (want === 'aq' && (g === 'Dissolved' || (g === 'My substances' && !sp.startsWith('ph:') && !sp.startsWith('g:')))) ||
       ((want === 's' || want === 'l') && sp.startsWith('ph:') && PHASES[sp.slice(3)]?.state === want) ||
-      (want === 'g' && g === 'Gases');
+      (want === 'g' && sp.startsWith('g:'));
     const lc = base.toLowerCase();
     let hits = list.filter((x) => (x.label === base || x.label === token) && groupOk(x.group, x.sp));
     if (!hits.length) hits = list.filter((x) => (x.name?.toLowerCase() === lc || x.label.toLowerCase() === lc) && groupOk(x.group, x.sp));
@@ -923,12 +927,12 @@ function contentsOf(o: Obj): Contents {
       ? Object.entries(sp.c)
           .filter(([k, c]) => c > 1e-7 && k !== 'H2O')
           .sort((a, b) => b[1] - a[1])
-          .map(([k, c]) => ({ species: k, name: COMPONENTS[k]?.label ? (PHASES[k + ':p']?.name ?? k) : k, M: Number(c.toPrecision(4)) }))
+          .map(([k, c]) => ({ species: k, name: COMPONENTS[k]?.label ? (PHASES[k + ':p']?.name ?? GASES[k]?.name ?? k) : k, M: Number(c.toPrecision(4)) }))
       : [],
     undissolved: Object.entries(m.phases)
       .map(([id, p]) => ({ phase: id, name: PHASES[id]?.name ?? id, formula: PHASES[id]?.formula ?? id, g: Number((p.n * (PHASES[id]?.M ?? 0)).toPrecision(4)) }))
       .filter((p) => p.g >= 1e-5),
-    gasReleasedML: Object.fromEntries(Object.entries(m.gasTotal).filter(([, n]) => n > 1e-7).map(([g, n]) => [g, r3(n * 24465)])),
+    gasReleasedML: Object.fromEntries(Object.entries(m.gasTotal).filter(([, n]) => n > 1e-7).map(([g, n]) => [g, r3(n * MOLAR_GAS_ML)])),
   };
 }
 

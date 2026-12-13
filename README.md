@@ -181,7 +181,7 @@ Chemicals:
 
 | Call | |
 | --- | --- |
-| `add(obj, reagent, amount)` | Reagent by id, name or label from the catalog (`"HCl-1"`, `"Hydrochloric acid 1 M"`, `"HCl 1 M"`), or a substance you made, by name. Amount in the reagent's unit: g, mL or drops. |
+| `add(obj, reagent, amount)` | Reagent by id, name or label from the catalog (`"HCl-1"`, `"Hydrochloric acid 1 M"`, `"HCl 1 M"`), or a substance you made, by name. Amount in the reagent's unit: g, mL or drops. A gas from a cylinder (`"gas:CO2"`, also `H2`, `O2`, `N2`, `NH3`) is mL of gas, bubbled through the contents. |
 | `transfer(from, to, mL or "all")` | Pours or pipettes liquid; `"all"` also takes loose solids. |
 | `empty(obj)` | Throws the contents away; on a gas syringe, lets the gas out. |
 
@@ -189,8 +189,8 @@ Your own substances (molecular compounds that dissolve without splitting into io
 
 | Call | |
 | --- | --- |
-| `substance("Glucose")` | From a preset: `Glucose`, `Fructose`, `Urea`, `Glycerol`, `Naphthalene`. Returns its reagent id. |
-| `substance({ name, formula?, M?, state?, rho?, solubility?, miscible?, dHf?, dHsol?, rotation?, color? })` | `M` (g/mol) comes from the formula when left out. `state` is `"s"` or `"l"`. `solubility` is g per 100 g water at 25 °C, `null` for insoluble. A liquid mixes with water in any ratio unless you give a solubility. `dHf` is ΔHf° of the pure substance and `dHsol` the heat taken in when 1 mol dissolves, both kJ/mol. `rotation` is the specific rotation [α]D for the polarimeter. `color` is `0xRRGGBB`. |
+| `substance("Glucose")` | From a preset: `Glucose`, `Fructose`, `Urea`, `Glycerol`, `Sulfur dioxide`, `Chlorine`, `Methane`, `Naphthalene`. Returns its reagent id. |
+| `substance({ name, formula?, M?, state?, rho?, solubility?, miscible?, dHf?, dHsol?, rotation?, color? })` | `M` (g/mol) comes from the formula when left out. `state` is `"s"`, `"l"` or `"g"`. A gas is added in mL at 25 °C and bubbles through: what the water holds dissolves (less when warm), the rest leaves through a tube or into the room. `solubility` is g per 100 g water at 25 °C, `null` for insoluble. A liquid mixes with water in any ratio unless you give a solubility. `dHf` is ΔHf° of the pure substance and `dHsol` the heat taken in when 1 mol dissolves, both kJ/mol. `rotation` is the specific rotation [α]D for the polarimeter. `color` is `0xRRGGBB`. |
 | `editSubstance(name, patch)`, `removeSubstance(name)`, `substances` | |
 
 Reactions you write (they run in every scene, wherever their reactants meet):

@@ -1,7 +1,7 @@
 // Substance editor: molecular compounds the user defines, saved with the experiment and offered on the shelf.
 import { useEffect, useState } from 'react';
 import { css } from '../art/color';
-import { blankSubstance, freshSubstanceId as freshId, molarMass, PRESETS, reagentId, type CustomSubstance } from '../chem/substances';
+import { blankSubstance, freshSubstanceId as freshId, gasRho, molarMass, PRESETS, reagentId, type CustomSubstance } from '../chem/substances';
 import { t } from '../i18n';
 import { store, useStore } from '../model/store';
 import type { Experiment } from '../sim/timeline';
@@ -64,14 +64,14 @@ function Editor({ s, update }: { s: CustomSubstance; update: (s: CustomSubstance
           placeholder="C6H12O6"
           onCommit={(formula) => {
             const M = molarMass(formula);
-            update({ ...s, formula, ...(M ? { M } : {}) });
+            update({ ...s, formula, ...(M ? { M, ...(s.state === 'g' ? { rho: gasRho(M) } : {}) } : {}) });
           }}
         />
       </div>
       {s.formula && !fromFormula && <div className="row warn">{t('Formula not recognised')}</div>}
       <div className="row">
         <span className="label">{t('Molar mass')}</span>
-        <NumField value={s.M} onCommit={(M) => M > 0 && update({ ...s, M })} />
+        <NumField value={s.M} onCommit={(M) => M > 0 && update({ ...s, M, ...(s.state === 'g' ? { rho: gasRho(M) } : {}) })} />
         <span className="unit">g/mol</span>
       </div>
       <div className="sub">{t('Pure substance')}</div>
@@ -82,15 +82,26 @@ function Editor({ s, update }: { s: CustomSubstance; update: (s: CustomSubstance
           options={[
             ['s', t('Solid')],
             ['l', t('Liquid')],
+            ['g', t('Gas')],
           ]}
-          onChange={(state) => update({ ...s, state, miscible: state === 'l' && s.miscible })}
+          onChange={(state) =>
+            update({
+              ...s,
+              state,
+              miscible: state === 'l' && s.miscible,
+              // a gas weighs what its molar mass says; leaving gas, a solid or liquid starts from water's density
+              rho: state === 'g' ? gasRho(s.M) : s.state === 'g' ? 1 : s.rho,
+            })
+          }
         />
       </div>
-      <div className="row">
-        <span className="label">{t('Density')}</span>
-        <NumField value={s.rho} onCommit={(rho) => rho > 0 && update({ ...s, rho })} />
-        <span className="unit">g/mL</span>
-      </div>
+      {s.state !== 'g' && (
+        <div className="row">
+          <span className="label">{t('Density')}</span>
+          <NumField value={s.rho} onCommit={(rho) => rho > 0 && update({ ...s, rho })} />
+          <span className="unit">g/mL</span>
+        </div>
+      )}
       <div className="row">
         <span className="label">{t('Colour')}</span>
         <div className="swatches">
@@ -191,7 +202,7 @@ export function Substances() {
           <div className="rlist">
             {list.map((s) => (
               <div key={s.id} className={'ritem2' + (cur?.id === s.id ? ' on' : '')} onClick={() => setSel(s.id)}>
-                <span className="swatch" style={{ background: css(s.color) }} />
+                <span className={'swatch' + (s.state === 'g' ? ' gas' : '')} style={s.state === 'g' ? { color: css(s.color) } : { background: css(s.color) }} />
                 <span className="name">{s.name}</span>
               </div>
             ))}

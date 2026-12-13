@@ -5,7 +5,7 @@ import { useSheet } from './layout';
 import { Num } from './Num';
 import { brimML } from '../apparatus/geometry';
 import { KIND, variantOf } from '../apparatus/registry';
-import { COMPONENTS, PHASES } from '../chem/data';
+import { COMPONENTS, GASES, MOLAR_GAS_ML, PHASES } from '../chem/data';
 import { liquidML, massG, speciate, type Mixture } from '../chem/mixture';
 import { REAGENT } from '../chem/reagents';
 import { setValue } from '../model/actions';
@@ -116,7 +116,7 @@ function Contents({ o, mix }: { o: Obj; mix: Mixture }) {
         return (
           <div className="row" key={k}>
             <span className="name">
-              {COMPONENTS[k]?.label ? <span>{PHASES[k + ':p']?.name ?? COMPONENTS[k].label}</span> : <Formula text={t(k)} />}
+              {COMPONENTS[k]?.label ? <span>{PHASES[k + ':p']?.name ?? GASES[k]?.name ?? COMPONENTS[k].label}</span> : <Formula text={t(k)} />}
             </span>
             <Val v={v} unit={u} />
           </div>
@@ -139,9 +139,9 @@ function Contents({ o, mix }: { o: Obj; mix: Mixture }) {
       {gas.map(([k, n]) => (
         <div className="row" key={k}>
           <span className="name">
-            <Formula text={k} />
+            {GASES[k]?.name ? <span>{GASES[k].name}</span> : <Formula text={k} />}
           </span>
-          <Val v={(n * 24465).toFixed(1)} unit="mL" />
+          <Val v={(n * MOLAR_GAS_ML).toFixed(1)} unit="mL" />
         </div>
       ))}
     </>

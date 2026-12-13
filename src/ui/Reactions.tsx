@@ -36,7 +36,7 @@ function SpeciesPicker({ value, onChange, noGas }: { value: string; onChange: (s
           <input className="num wide find" autoFocus placeholder={t('Find')} value={q} spellCheck={false} onChange={(e) => setQ(e.target.value)} />
           <div className="mlist">
             {groups.map((g) => {
-              const items = shown.filter((x) => x.group === g);
+              const items = shown.filter((x) => x.group === g && !(noGas && x.sp.startsWith('g:')));
               if (!items.length) return null;
               return (
                 <div key={g}>

@@ -1198,6 +1198,12 @@ html:lang(ko) body {
 .ritem.add:hover {
   color: var(--c-text);
 }
+.swatch.gas {
+  background: transparent;
+  box-shadow:
+    inset 0 0 0 var(--p) var(--c-line),
+    inset 0 0 0 calc(var(--p) * 2) currentColor;
+}
 .swatch.none {
   background: transparent;
   box-shadow: inset 0 0 0 var(--p) var(--c-lineSoft);

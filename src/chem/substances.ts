@@ -1,7 +1,8 @@
 // Substances the user defines: molecular compounds that dissolve without splitting into ions
 // (glucose, urea, glycerol) or do not dissolve at all. Saved with the experiment and put into
 // the data tables while it is simulated.
-import { COMPONENTS, dataChanged, PHASES, type Component, type PhaseDef } from './data';
+import { COMPONENTS, dataChanged, GASES, MOLAR_GAS_ML, PHASES, type Component, type GasDef, type PhaseDef } from './data';
+import { emptyMixture } from './mixture';
 import { liquidOf, REAGENT, solidOf, type Reagent } from './reagents';
 import type { Experiment } from '../sim/timeline';
 
@@ -12,8 +13,9 @@ export interface CustomSubstance {
   formula: string;
   /** g/mol. */
   M: number;
-  state: 's' | 'l';
-  /** Density of the pure substance, g/mL. */
+  /** Solid, liquid, or a gas at room temperature (it bubbles through water and leaves, what does not dissolve). */
+  state: 's' | 'l' | 'g';
+  /** Density of the pure substance, g/mL (a gas: at 25 °C and 1 atm). */
   rho: number;
   /** g per 100 g water at 25 °C; null: does not dissolve. Ignored for a liquid that mixes in any ratio. */
   solubility: number | null;
@@ -31,6 +33,11 @@ export interface CustomSubstance {
 export const compId = (id: number) => `my:${id}`;
 export const phaseId = (id: number) => `my:${id}:p`;
 export const reagentId = compId;
+/** A gas of the user's, as it leaves the vessel. */
+export const gasId = compId;
+
+/** Density of a gas at 25 °C and 1 atm, g/mL. */
+export const gasRho = (M: number) => Math.round((M / MOLAR_GAS_ML) * 1e7) / 1e7;
 
 // ---- molar mass from a formula ----
 
@@ -102,6 +109,9 @@ export const PRESETS: { key: string; make: () => Preset }[] = [
   { key: 'Fructose', make: () => ({ name: 'Fructose', formula: 'C6H12O6', M: 180.16, state: 's', rho: 1.69, solubility: 375, miscible: false, dHf: -1265.6, dHsol: 8.4, rotation: -92.4, color: 0xf6f4ee }) },
   { key: 'Urea', make: () => ({ name: 'Urea', formula: 'CO(NH2)2', M: 60.06, state: 's', rho: 1.32, solubility: 108, miscible: false, dHf: -333.1, dHsol: 15.4, color: 0xf6f6f2 }) },
   { key: 'Glycerol', make: () => ({ name: 'Glycerol', formula: 'C3H8O3', M: 92.09, state: 'l', rho: 1.26, solubility: null, miscible: true, dHf: -668.5, dHsol: -5.8, color: 0xf6f6f2 }) },
+  { key: 'Sulfur dioxide', make: () => ({ name: 'Sulfur dioxide', formula: 'SO2', M: 64.07, state: 'g', rho: gasRho(64.07), solubility: 9.4, miscible: false, dHf: -296.8, dHsol: -26.9, color: 0xf4f4f0 }) },
+  { key: 'Chlorine', make: () => ({ name: 'Chlorine', formula: 'Cl2', M: 70.9, state: 'g', rho: gasRho(70.9), solubility: 0.7, miscible: false, dHf: 0, dHsol: -23.4, color: 0xc8d870 }) },
+  { key: 'Methane', make: () => ({ name: 'Methane', formula: 'CH4', M: 16.04, state: 'g', rho: gasRho(16.04), solubility: null, miscible: false, dHf: -74.8, dHsol: 0, color: 0xf4f4f0 }) },
   { key: 'Naphthalene', make: () => ({ name: 'Naphthalene', formula: 'C10H8', M: 128.17, state: 's', rho: 1.14, solubility: null, miscible: false, dHf: 78.5, dHsol: 0, color: 0xf4f4f0 }) },
 ];
 
@@ -120,7 +130,33 @@ export const blankSubstance = (): Preset => ({
 
 // ---- into the tables ----
 
-function defs(s: CustomSubstance): { comp: Component; phase: PhaseDef; reagent: Reagent } {
+function gasDefs(s: CustomSubstance): { comp?: Component; gas: GasDef; reagent: Reagent } {
+  const c = compId(s.id);
+  const dissolves = s.solubility !== null && s.solubility > 0;
+  const gas: GasDef = { id: gasId(s.id), M: s.M, dHf: s.dHf, name: s.name, label: s.formula || s.name };
+  let comp: Component | undefined;
+  if (dissolves) {
+    // a dissolved gas takes up about as much room as the liquid would
+    comp = { id: c, M: s.M, dHf: s.dHf + s.dHsol, vol: s.M, label: s.formula || s.name, ...(s.rotation ? { rot: s.rotation } : {}) };
+    gas.comp = c;
+    gas.sat = (s.solubility! * 10) / s.M;
+  }
+  const reagent: Reagent = {
+    id: reagentId(s.id),
+    name: s.name,
+    label: s.formula || s.name,
+    group: 'Mine',
+    unit: 'mL',
+    amount: 100,
+    swatch: s.color,
+    gas: gasId(s.id),
+    make: () => emptyMixture(),
+  };
+  return { comp, gas, reagent };
+}
+
+function defs(s: CustomSubstance): { comp?: Component; phase?: PhaseDef; gas?: GasDef; reagent: Reagent } {
+  if (s.state === 'g') return gasDefs(s);
   const c = compId(s.id);
   const p = phaseId(s.id);
   const dissolves = s.state === 'l' && s.miscible ? true : s.solubility !== null && s.solubility > 0;
@@ -169,10 +205,12 @@ export function applySubstances(list: readonly CustomSubstance[] | undefined) {
   for (const k of Object.keys(COMPONENTS)) if (k.startsWith('my:')) delete COMPONENTS[k];
   for (const k of Object.keys(PHASES)) if (k.startsWith('my:')) delete PHASES[k];
   for (const k of Object.keys(REAGENT)) if (k.startsWith('my:')) delete REAGENT[k];
+  for (const k of Object.keys(GASES)) if (k.startsWith('my:')) delete GASES[k];
   for (const s of list ?? []) {
     const d = defs(s);
-    COMPONENTS[d.comp.id] = d.comp;
-    PHASES[d.phase.id] = d.phase;
+    if (d.comp) COMPONENTS[d.comp.id] = d.comp;
+    if (d.phase) PHASES[d.phase.id] = d.phase;
+    if (d.gas) GASES[d.gas.id] = d.gas;
     REAGENT[d.reagent.id] = d.reagent;
   }
   dataChanged();
@@ -191,6 +229,6 @@ export function substanceOk(s: CustomSubstance): boolean {
     Number.isFinite(s.dHf) &&
     Number.isFinite(s.dHsol) &&
     (s.rotation === undefined || (Number.isFinite(s.rotation) && Math.abs(s.rotation) < 1e4)) &&
-    (s.state === 's' || s.state === 'l')
+    (s.state === 's' || s.state === 'l' || s.state === 'g')
   );
 }

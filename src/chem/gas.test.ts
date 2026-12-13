@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { Lab } from '../api/lab';
+import { checkExperiment } from '../sim/validate';
+
+const syringe = (lab: Lab) => lab.end().objects.find((o) => o.kind === 'syringe')!.reading!.value;
+
+describe('gases from cylinders', () => {
+  it('passes an insoluble gas through into a syringe', () => {
+    const lab = new Lab();
+    lab.place('erlenmeyer', { as: 'f' });
+    lab.add('f', 'water', 50);
+    lab.place('syringe', { as: 's' });
+    lab.tube('f', 's');
+    lab.wait(1).add('f', 'gas:H2', 40);
+    lab.sceneInfo({ length: 10 });
+    expect(syringe(lab)).toBeCloseTo(40, 0);
+    expect(lab.read('f').contents!.volumeML).toBeCloseTo(50, 0);
+  });
+
+  it('turns limewater milky with carbon dioxide', () => {
+    const lab = new Lab();
+    lab.place('beaker', { as: 'b' });
+    lab.add('b', 'limewater', 50);
+    lab.wait(1).add('b', 'gas:CO2', 20);
+    lab.sceneInfo({ length: 20 });
+    const c = lab.end().objects[0].contents!;
+    expect(c.undissolved.some((p) => p.phase === 'CaCO3')).toBe(true);
+  });
+
+  it('dissolves ammonia and makes the water basic', () => {
+    const lab = new Lab();
+    lab.place('beaker', { as: 'b' });
+    lab.add('b', 'water', 100);
+    lab.wait(1).add('b', 'Ammonia gas', 200);
+    lab.sceneInfo({ length: 5 });
+    expect(lab.end().objects[0].contents!.pH!).toBeGreaterThan(10.5);
+  });
+
+  it('lets gas from an empty vessel out into the room', () => {
+    const lab = new Lab();
+    lab.place('beaker', { as: 'b' });
+    lab.wait(1).add('b', 'gas:O2', 30);
+    lab.sceneInfo({ length: 5 });
+    expect(lab.end().objects[0].contents!.volumeML).toBe(0);
+  });
+});
+
+describe('gases of your own', () => {
+  it('dissolves up to saturation, the rest leaves, and warming drives it out', () => {
+    const lab = new Lab();
+    const so2 = lab.substance('Sulfur dioxide');
+    expect(lab.substances[0].state).toBe('g');
+    lab.place('hotplate', { as: 'hp' });
+    lab.place('erlenmeyer', { variant: 250, on: 'hp', as: 'f' });
+    lab.add('f', 'water', 50);
+    lab.place('syringe', { variant: 100, as: 's' });
+    const t1 = lab.tube('f', 's');
+    // 50 mL of water holds about 4.7 g, 73 mmol, 1800 mL of gas: 100 mL all dissolves bar the 10% that slips through
+    lab.wait(1).add('f', so2, 100);
+    lab.sceneInfo({ length: 20 });
+    const held = lab.end().objects.find((o) => o.name.startsWith('Erlenmeyer'))!.contents!.dissolved.find((d) => d.name === 'Sulfur dioxide');
+    expect(held!.M).toBeGreaterThan(0.06);
+    expect(syringe(lab)).toBeGreaterThan(5);
+    expect(syringe(lab)).toBeLessThan(15);
+    // saturate it, then heat: the gas comes back out
+    lab.add('f', so2, 3000);
+    lab.wait(30);
+    const before = lab.read('s').reading!.value;
+    lab.removeTube(t1);
+    lab.place('syringe', { variant: 100, as: 's2' });
+    lab.tube('f', 's2');
+    lab.heat('hp', 90);
+    lab.sceneInfo({ length: 400 });
+    expect(before).toBeGreaterThan(50);
+    expect(lab.end().objects.filter((o) => o.kind === 'syringe')[1].reading!.value).toBeGreaterThan(20);
+  });
+
+  it('does not dissolve an insoluble gas', () => {
+    const lab = new Lab();
+    lab.substance('Methane');
+    lab.place('beaker', { as: 'b' });
+    lab.add('b', 'water', 20);
+    lab.wait(1).add('b', 'Methane', 50);
+    lab.sceneInfo({ length: 5 });
+    const c = lab.end().objects[0].contents!;
+    expect(c.dissolved.some((d) => d.name === 'Methane')).toBe(false);
+  });
+
+  it('can be a product of a reaction and saves and loads', () => {
+    const lab = new Lab();
+    const cl = lab.substance({ name: 'Chlorine', formula: 'Cl2', state: 'g', solubility: 0.7, dHf: 0 });
+    expect(lab.substances[0].rho).toBeCloseTo(70.9 / 24465, 6);
+    const r = lab.reaction({ name: 'Bleach', equation: '2 Cl- -> Chlorine(g)', k: 0.001, Ea: 40 });
+    expect(r.id).toBeGreaterThan(0);
+    const back = checkExperiment(JSON.parse(JSON.stringify(lab.toJSON())));
+    expect(back!.substances![0].state).toBe('g');
+    expect(back!.reactions![0].right[0].sp).toBe('g:' + cl);
+  });
+});

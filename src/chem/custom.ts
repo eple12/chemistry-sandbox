@@ -67,13 +67,19 @@ export function speciesList(): Entry[] {
     if (COMPONENTS[c]) out.push({ sp: c, label: p.formula, group: 'My substances', name: p.name });
     out.push({ sp: 'ph:' + p.id, label: `${p.formula}(${p.state})`, group: 'My substances', name: p.name });
   }
+  // and the user's gases: dissolved, and as the gas that leaves
+  for (const g of Object.values(GASES)) {
+    if (!g.id.startsWith('my:')) continue;
+    if (g.comp && COMPONENTS[g.comp]) out.push({ sp: g.comp, label: g.label ?? g.id, group: 'My substances', name: g.name });
+    out.push({ sp: 'g:' + g.id, label: `${g.label ?? g.id}(g)`, group: 'My substances', name: g.name });
+  }
   for (const c of Object.values(COMPONENTS)) {
     if (c.indicator || c.id.startsWith('my:')) continue;
     const ref = c.label ?? (c.weak ? c.weak.species.find((s) => s.p === 0)?.name ?? c.id : c.id);
     out.push({ sp: c.id, label: ref, group: 'Dissolved' });
   }
   for (const p of Object.values(PHASES)) if (!p.as && !p.id.startsWith('my:')) out.push({ sp: 'ph:' + p.id, label: p.formula, group: p.state === 's' ? 'Solids' : 'Liquids' });
-  for (const g of Object.keys(GASES)) out.push({ sp: 'g:' + g, label: g, group: 'Gases' });
+  for (const g of Object.keys(GASES)) if (!g.startsWith('my:')) out.push({ sp: 'g:' + g, label: g, group: 'Gases' });
   LIST = out;
   return out;
 }

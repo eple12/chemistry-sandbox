@@ -75,7 +75,8 @@ function ApparatusItem({ k }: { k: Kind }) {
 function ReagentItem({ r }: { r: Reagent }) {
   return (
     <div className="ritem" {...grab({ item: { type: 'reagent', id: r.id }, at: null, valid: false, target: null })}>
-      <span className="swatch" style={{ background: css(r.swatch) }} />
+      {/* a gas: an open square in its colour */}
+      <span className={'swatch' + (r.gas ? ' gas' : '')} style={r.gas ? { color: css(r.swatch) } : { background: css(r.swatch) }} />
       {r.group === 'Mine' ? <span className="clamp">{r.name}</span> : <Formula text={t(r.label)} />}
     </div>
   );
@@ -116,7 +117,7 @@ export function Library() {
   const rgroups = useMemo(() => {
     const g = new Map<string, Reagent[]>();
     for (const r of REAGENTS) g.set(r.group, [...(g.get(r.group) ?? []), r]);
-    return ['Solutions', 'Liquids', 'Solids', 'Indicators'].filter((k) => g.has(k)).map((k) => [k, g.get(k)!] as const);
+    return ['Solutions', 'Liquids', 'Solids', 'Gases', 'Indicators'].filter((k) => g.has(k)).map((k) => [k, g.get(k)!] as const);
   }, []);
   return (
     <aside className={'panel left' + (sheet === 'library' ? ' open' : '')}>

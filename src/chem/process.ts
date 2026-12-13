@@ -1,7 +1,7 @@
 // One time step of a container's contents: heat, evaporation, dissolution and precipitation,
 // redox and decomposition kinetics, outgassing, and the heat all of it releases.
 import { BUILTIN, runCustom, type CustomReaction } from './custom';
-import { COMPONENTS, DH_WATER, GASES, M_WATER, onDataChange, OXIDANTS, PHASES, type PhaseDef } from './data';
+import { COMPONENTS, DH_WATER, GASES, M_WATER, onDataChange, OXIDANTS, PHASES, type GasDef, type PhaseDef } from './data';
 import {
   aqueousL,
   cloneMixture,
@@ -296,6 +296,17 @@ function kinetics(m: Mixture, dt: number, stir: boolean, gas: Record<string, num
 
 /** CO2 above saturation leaves as bubbles; dissolved gases slowly escape to the air. */
 function outgas(m: Mixture, dt: number, stir: boolean, gas: Record<string, number>) {
+  // the user's gases: what is over saturation bubbles out, as from warmed soda water
+  const V = aqueousL(m);
+  for (const def of Object.values(GASES)) {
+    const have = def.comp ? (m.aq[def.comp] ?? 0) : 0;
+    if (have <= 0) continue;
+    const over = have - gasSat(def, m.T) * V;
+    if (over <= 1e-12) continue;
+    const d = Math.min(have, over * (1 - Math.exp(-dt / (stir ? 0.8 : 1.5))));
+    addComps(m, { [def.comp!]: -1 }, d);
+    gas[def.id] = (gas[def.id] ?? 0) + d;
+  }
   const sp = speciate(m);
   if (!sp) return;
   const co2 = sp.c['H2CO3'] ?? 0;
@@ -321,23 +332,34 @@ function outgas(m: Mixture, dt: number, stir: boolean, gas: Record<string, numbe
   }
 }
 
-/** Gas bubbled in through a tube: CO2 and NH3 dissolve, the rest passes through. */
+/** Gas bubbled in through a tube or from a cylinder: CO2, NH3 and soluble gases of the user's
+ *  dissolve, the rest passes through. */
 function absorb(m: Mixture, gasIn: Record<string, number>, gas: Record<string, number>) {
   const V = aqueousL(m);
   for (const [g, n] of Object.entries(gasIn)) {
-    if (n <= 0) continue;
+    const def = GASES[g];
+    if (n <= 0 || !def) continue;
     // all of it enters at its own enthalpy; what bubbles through leaves the same way, so only
     // the dissolved part gives heat
-    m.Hprev += n * GASES[g].dHf;
+    m.Hprev += n * def.dHf;
+    let take = 0;
     if (V > 0 && (g === 'CO2' || g === 'NH3')) {
       // a bubble column takes up most of a soluble gas
-      const take = n * (g === 'NH3' ? 0.95 : 0.7);
+      take = n * (g === 'NH3' ? 0.95 : 0.7);
       if (g === 'CO2') addComps(m, { CO3: 1, H2O: -1 }, take);
       else addComps(m, { NH3: 1 }, take);
-      gas[g] = (gas[g] ?? 0) + n - take;
-    } else gas[g] = (gas[g] ?? 0) + n;
+    } else if (V > 0 && def.comp && def.sat && COMPONENTS[def.comp]) {
+      // up to what the water holds at this temperature
+      const room = gasSat(def, m.T) * V - (m.aq[def.comp] ?? 0);
+      take = Math.max(0, Math.min(n * 0.9, room));
+      if (take > 0) addComps(m, { [def.comp]: 1 }, take);
+    }
+    if (n - take > 0) gas[g] = (gas[g] ?? 0) + n - take;
   }
 }
+
+/** Saturated concentration of a dissolved gas of the user's, mol/L: less in warm water. */
+const gasSat = (def: GasDef, T: number) => (def.sat ?? 0) * Math.exp(2400 * (1 / T - 1 / T0));
 
 /** Vapour pressure of ethanol, atm (Antoine, 20 to 93 °C). */
 export const pEtOH = (T: number) => 10 ** (8.04494 - 1554.3 / (222.65 + (T - 273.15))) / 760;
@@ -504,7 +526,7 @@ export function stepMixture(m: Mixture, env: StepEnv): StepOut {
   const sp = speciate(m);
   m.h = sp?.h ?? m.h;
   let Hgas = 0;
-  for (const [g, n] of Object.entries(gas)) Hgas += n * GASES[g].dHf;
+  for (const [g, n] of Object.entries(gas)) Hgas += n * (GASES[g]?.dHf ?? 0);
   const Hnow = enthalpy(m, sp);
   const q = m.Hprev - (Hnow + Hgas);
   m.T += (q * 1000) / Math.max(1, C());

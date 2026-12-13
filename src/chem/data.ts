@@ -322,15 +322,25 @@ export const PHASES: Record<string, PhaseDef> = Object.fromEntries(
 /** Phase a precipitate or deposit lands in for a given dissolved metal (redox deposits). */
 export const DEPOSIT: Record<string, string> = { 'Ag+': 'Ag', 'Cu2+': 'Cu', 'Pb2+': 'Pb', 'Zn2+': 'Zn', 'Fe2+': 'Fe' };
 
+/** mL taken by 1 mol of gas at 25 °C and 1 atm. */
+export const MOLAR_GAS_ML = 24465;
+
 export interface GasDef {
   id: string;
   M: number;
   dHf: number;
+  /** A gas the user defined: its name, and the dissolved component it becomes in water. */
+  name?: string;
+  label?: string;
+  comp?: string;
+  /** Dissolved concentration when saturated at 25 °C under 1 atm of the gas, mol/L. */
+  sat?: number;
 }
 
 export const GASES: Record<string, GasDef> = {
   H2: { id: 'H2', M: 2.016, dHf: 0 },
   O2: { id: 'O2', M: 32.0, dHf: 0 },
+  N2: { id: 'N2', M: 28.01, dHf: 0 },
   CO2: { id: 'CO2', M: 44.01, dHf: -393.51 },
   NH3: { id: 'NH3', M: 17.03, dHf: -46.11 },
   NO: { id: 'NO', M: 30.01, dHf: 90.25 },

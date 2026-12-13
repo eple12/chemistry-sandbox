@@ -295,11 +295,12 @@ export function tutorialExperiment(): Experiment {
     scene(
       'Catch a gas',
       150,
-      'Select a vessel, press Connect tube, then pick where the gas should go. Carbon dioxide from the marble turns the limewater milky; hydrogen from magnesium fills the gas syringe.',
+      'Select a vessel, press Connect tube, then pick where the gas should go. Carbon dioxide from the marble turns the limewater milky; hydrogen from magnesium fills the gas syringe. Gases under Chemicals bubble in straight from a cylinder.',
       [
         task('Connect a tube', { op: 'link' }),
         task('Remove a tube', { op: 'unlink' }),
         task('Reset the gas syringe', { op: 'empty', kind: 'syringe' }),
+        task('Bubble a gas from the Gases list into a vessel', { op: 'add', reagent: 'gas:' }),
       ],
       [
         at(0, { type: 'place', obj: GEN, kind: 'erlenmeyer', variant: '250', x: 7, y: 72, rot: 0, on: null }),
@@ -334,7 +335,7 @@ export function tutorialExperiment(): Experiment {
     scene(
       'Your substance',
       30,
-      'My substances, first in the Chemicals list, opens an editor: give a substance a formula, molar mass, density, how well it dissolves and a colour. It then works like any other chemical.',
+      'My substances, first in the Chemicals list, opens an editor: give a substance a formula, molar mass, whether it is a solid, liquid or gas, how well it dissolves and a colour. It then works like any other chemical.',
       [
         task('Open My substances', { did: 'substances' }),
         task('Make a substance, or start from an example', { did: 'substanceNew' }),

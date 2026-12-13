@@ -12,7 +12,7 @@ import {
   Z_PER_MM,
 } from '../apparatus/geometry';
 import { isContainer, KIND, variantOf } from '../apparatus/registry';
-import { GASES } from '../chem/data';
+import { GASES, MOLAR_GAS_ML } from '../chem/data';
 import { cloneMixture, emptyMixture, liquidML, massG, solidML, speciate, T0, type Mixture } from '../chem/mixture';
 import type { CustomReaction } from '../chem/custom';
 import { equilibrate, filterLiquid, mixInto, settle, stepMixture, takeLiquid } from '../chem/process';
@@ -232,6 +232,13 @@ function applyBody(w: World, op: OpBody): boolean {
       const o = w.objs[op.obj];
       const r = REAGENT[op.reagent];
       if (!o?.mix || !r || !(op.amount > 0)) return false;
+      if (r.gas) {
+        // bubbled through the contents over the next step: some dissolves, the rest goes on
+        // through any tube, or out into the room
+        const into = (w.gasIn[o.id] ??= {});
+        into[r.gas] = (into[r.gas] ?? 0) + op.amount / MOLAR_GAS_ML;
+        return true;
+      }
       const add = r.make(op.amount);
       add.T = T_ROOM;
       mixInto(o.mix, add, vesselC(o));
@@ -424,7 +431,7 @@ export function stepWorld(w: World, dt = DT, reactions?: readonly CustomReaction
       let n = 0;
       for (const v of Object.values(g)) n += v;
       const cap = variantOf(b.kind, b.variant).nominal ?? 100;
-      b.gasML = Math.min(cap, b.gasML + n * 24465);
+      b.gasML = Math.min(cap, b.gasML + n * MOLAR_GAS_ML);
     } else if (b.mix) {
       const into = (w.gasIn[b.id] ??= {});
       for (const [k, v] of Object.entries(g)) into[k] = (into[k] ?? 0) + v;

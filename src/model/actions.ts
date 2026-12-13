@@ -180,6 +180,8 @@ export function popoverFor(w: World, mode: 'add' | 'pour' | 'draw' | 'dispense',
   const free = dst?.mix ? Math.max(0, brimML(dst.kind, dst.variant) - liquidML(dst.mix)) : 0;
   if (mode === 'add') {
     const r = REAGENT[reagent!];
+    // gas goes through the liquid, so the room left does not limit it
+    if (r.gas) return { amount: r.amount, max: 2000 };
     const max = r.unit === 'g' ? 500 : r.unit === 'drops' ? 200 : Math.floor(free * 10) / 10;
     return { amount: r.unit === 'mL' ? Math.min(r.amount, max) : r.amount, max };
   }

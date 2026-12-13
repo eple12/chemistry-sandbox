@@ -90,7 +90,7 @@ function substanceOf(s: unknown): CustomSubstance | null {
     name: s.name.slice(0, 40),
     formula: str(s.formula) ? s.formula.slice(0, 40) : '',
     M: s.M,
-    state: s.state === 'l' ? 'l' : 's',
+    state: s.state === 'l' || s.state === 'g' ? s.state : 's',
     rho: s.rho,
     solubility: num(s.solubility) ? s.solubility : null,
     miscible: s.miscible === true,
@@ -114,7 +114,7 @@ export function checkExperiment(x: unknown): Experiment | null {
       substances.push(c);
     }
   }
-  const mine = new Set(substances.flatMap((s) => [reagentId(s.id), compId(s.id), 'ph:' + phaseId(s.id)]));
+  const mine = new Set(substances.flatMap((s) => [reagentId(s.id), compId(s.id), 'ph:' + phaseId(s.id), 'g:' + compId(s.id)]));
   const scenes: Scene[] = [];
   let maxId = 0;
   for (const s of x.scenes) {

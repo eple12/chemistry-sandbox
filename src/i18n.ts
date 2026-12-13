@@ -216,6 +216,14 @@ const KO: Record<string, string> = {
   Urea: '요소',
   Glycerol: '글리세롤',
   Naphthalene: '나프탈렌',
+  'Sulfur dioxide': '이산화 황',
+  Chlorine: '염소',
+  Methane: '메테인',
+  Hydrogen: '수소',
+  Oxygen: '산소',
+  Nitrogen: '질소',
+  'Carbon dioxide': '이산화 탄소',
+  'Ammonia gas': '암모니아 기체',
   drops: '방울',
   Phph: '페놀프탈레인',
   MO: '메틸 오렌지',
@@ -471,12 +479,12 @@ const KO: Record<string, string> = {
     '항온 수조는 15~95 °C 사이에서 정한 온도를, 얼음 수조는 0 °C를 유지합니다. 안에 놓인 용기를 천천히 데우거나 식힙니다.',
   'Base and phenolphthalein in the flask, acid in the burette. Select the burette and set Flow; the pink fades near 25 mL. A flask dropped on the lower half of the stand sits under the tip.':
     '삼각 플라스크에는 염기와 페놀프탈레인이, 뷰렛에는 산이 들어 있습니다. 뷰렛을 선택해 유량을 정하면 25 mL 근처에서 분홍색이 사라집니다. 플라스크를 스탠드 아래쪽에 놓으면 뷰렛 끝 바로 아래에 자리 잡습니다.',
-  'Select a vessel, press Connect tube, then pick where the gas should go. Carbon dioxide from the marble turns the limewater milky; hydrogen from magnesium fills the gas syringe.':
-    '용기를 선택하고 관 연결을 누른 뒤, 기체를 보낼 곳을 고르세요. 대리석에서 나온 이산화 탄소는 석회수를 뿌옇게 하고, 마그네슘에서 나온 수소는 기체 주사기를 채웁니다.',
+  'Select a vessel, press Connect tube, then pick where the gas should go. Carbon dioxide from the marble turns the limewater milky; hydrogen from magnesium fills the gas syringe. Gases under Chemicals bubble in straight from a cylinder.':
+    '용기를 선택하고 관 연결을 누른 뒤, 기체를 보낼 곳을 고르세요. 대리석에서 나온 이산화 탄소는 석회수를 뿌옇게 하고, 마그네슘에서 나온 수소는 기체 주사기를 채웁니다. 시약의 기체는 봄베에서 바로 불어 넣습니다.',
   'The heating mantle boils water and ethanol; the condenser cools the vapour into the flask below it. Run it at x60, then select the receiver and compare it with the boiling flask.':
     '가열 맨틀이 물과 에탄올을 끓이고, 냉각기가 증기를 식혀 아래 플라스크에 모읍니다. x60으로 진행한 뒤 받는 플라스크를 선택해 끓는 플라스크와 비교해 보세요.',
-  'My substances, first in the Chemicals list, opens an editor: give a substance a formula, molar mass, density, how well it dissolves and a colour. It then works like any other chemical.':
-    '시약 목록 맨 위의 내 물질에서 편집 창을 엽니다. 화학식, 몰질량, 밀도, 용해도, 색을 정하면 다른 시약처럼 쓸 수 있습니다.',
+  'My substances, first in the Chemicals list, opens an editor: give a substance a formula, molar mass, whether it is a solid, liquid or gas, how well it dissolves and a colour. It then works like any other chemical.':
+    '시약 목록 맨 위의 내 물질에서 편집 창을 엽니다. 화학식, 몰질량, 고체인지 액체인지 기체인지, 용해도, 색을 정하면 다른 시약처럼 쓸 수 있습니다.',
   'Reactions, at the top or in the menu, holds reactions you write. The silver here comes from one written there. An order or a ΔG° is optional: with ΔG° the reaction also runs back and stops at equilibrium.':
     '위쪽 버튼이나 메뉴의 반응에서 직접 쓴 반응을 다룹니다. 여기서 생기는 은은 거기 적힌 반응에서 나옵니다. 차수와 ΔG°는 넣지 않아도 됩니다. ΔG°를 넣으면 역반응도 일어나 평형에서 멈춥니다.',
   'A changed tutorial is saved under My experiments. A scene is one stretch of time; add one with + beside the tabs. Export keeps the experiment as a file. Signed in, Share link makes a link, and members with a rank post to the Gallery.':
@@ -517,6 +525,7 @@ const KO: Record<string, string> = {
   'Connect a tube': '관 연결하기',
   'Remove a tube': '관 빼기',
   'Reset the gas syringe': '기체 주사기 초기화하기',
+  'Bubble a gas from the Gases list into a vessel': '기체 목록의 기체를 용기에 불어 넣기',
   "Turn the mantle's Heat down": '가열 맨틀 온도 낮추기',
   'Open My substances': '내 물질 열기',
   'Make a substance, or start from an example': '새 물질을 만들거나 예시에서 시작하기',
