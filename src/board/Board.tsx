@@ -77,12 +77,15 @@ export function Board({ children }: { children?: React.ReactNode }) {
       cv.width = w;
       cv.height = h;
       const patch: Parameters<typeof store.set>[0] = { view: { w, h } };
+      const { zoom: z, view: old, cam } = store.get();
+      const first = !centred;
       if (!centred) {
         centred = true;
-        const z = store.get().zoom;
         patch.cam = { x: Math.round(-w / z / 2), y: Math.round(-h / z / 2) };
+      } else if (old.w && old.h && (old.w !== w || old.h !== h)) {
+        // a panel opening or closing, or the phone's address bar: the bench keeps its centre
+        patch.cam = { x: Math.round(cam.x + (old.w - w) / z / 2), y: Math.round(cam.y + (old.h - h) / z / 2) };
       }
-      const first = !!patch.cam;
       store.set(patch);
       // a guided scene (the tutorial) opens on its own apparatus
       if (first && store.get().exp.scenes[store.get().scene]?.note) store.focusScene(store.get().scene);

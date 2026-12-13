@@ -107,6 +107,8 @@ function Scrubber() {
     if (t > v1 || t < v0) setWin(clampWin(playing ? t - span * 0.1 : t - span / 2, (playing ? t - span * 0.1 : t - span / 2) + span));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [t]);
+  // fingers on the track: one seeks, two pinch the window
+  const pinch = useRef<{ at: Map<number, number>; start: { d: number; v0: number; span: number; f: number; at: number } | null }>({ at: new Map(), start: null });
   // wheel needs a non-passive listener to keep the page from scrolling
   const state = useRef({ v0, v1, span, len, zoomAt, clampWin });
   state.current = { v0, v1, span, len, zoomAt, clampWin };
@@ -164,11 +166,46 @@ function Scrubber() {
         className="scrub"
         ref={track}
         onPointerDown={(e) => {
-          (e.target as HTMLElement).setPointerCapture(e.pointerId);
-          seekAt(e.clientX);
+          try {
+            (e.target as HTMLElement).setPointerCapture(e.pointerId);
+          } catch {
+            // a pointer already gone: the moves still come here
+          }
+          const p = pinch.current;
+          p.at.set(e.pointerId, e.clientX);
+          if (p.at.size === 2) {
+            // a second finger: pinch to zoom, starting from this window, about the point between them
+            const [a, b] = [...p.at.values()];
+            const r = track.current!.getBoundingClientRect();
+            const f = ((a + b) / 2 - r.left) / r.width;
+            p.start = { d: Math.max(8, Math.abs(a - b)), v0, span, f, at: v0 + f * span };
+            return;
+          }
+          if (p.at.size === 1) seekAt(e.clientX);
         }}
         onPointerMove={(e) => {
-          if (e.buttons & 1) seekAt(e.clientX);
+          const p = pinch.current;
+          if (p.at.has(e.pointerId)) p.at.set(e.pointerId, e.clientX);
+          if (p.start && p.at.size === 2) {
+            const [a, b] = [...p.at.values()];
+            const k = p.start.d / Math.max(8, Math.abs(a - b));
+            if (k < 1) did('tlzoom');
+            const w = p.start.span * k;
+            setWin(clampWin(p.start.at - p.start.f * w, p.start.at - p.start.f * w + w));
+            return;
+          }
+          if (!p.start && e.buttons & 1) seekAt(e.clientX);
+        }}
+        onPointerUp={(e) => {
+          const p = pinch.current;
+          p.at.delete(e.pointerId);
+          // stay out of seeking until every finger is up
+          if (!p.at.size) p.start = null;
+        }}
+        onPointerCancel={(e) => {
+          const p = pinch.current;
+          p.at.delete(e.pointerId);
+          if (!p.at.size) p.start = null;
         }}
       >
         <div className="rail" />

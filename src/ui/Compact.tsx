@@ -1,11 +1,24 @@
 // Pieces for tablets and phones: the dock that opens the panels, the selection's own buttons,
 // and the hint while a tapped item waits to be placed.
+import { useEffect } from 'react';
 import { t } from '../i18n';
 import { deleteSelection, duplicateSelection, rotateSelection } from '../model/actions';
 import { store, useBusy, useStore } from '../model/store';
 import { setSheet, useLayout, useSheet, type Sheet } from './layout';
 import { IconButton } from './parts';
 import { frame } from '../board/render';
+
+/** The view before a sheet moved it, and where it moved it to: put back when the sheet goes. */
+let moved: { before: { x: number; y: number }; after: { x: number; y: number } } | null = null;
+
+/** The sheet went down: the bench goes back where it was, unless it was moved since. */
+function restoreView() {
+  const m = moved;
+  moved = null;
+  if (!m) return;
+  const c = store.get().cam;
+  if (c.x === m.after.x && c.y === m.after.y) store.set({ cam: m.before });
+}
 
 /** A sheet came up over the board: bring what is selected into the part still showing. */
 function revealSelection() {
@@ -23,7 +36,9 @@ function revealSelection() {
   const z = s.zoom;
   // already in view above the sheet
   if (y0 >= s.cam.y && y1 <= s.cam.y + shownH / z && x0 >= s.cam.x && x1 <= s.cam.x + s.view.w / z) return;
-  store.set({ cam: { x: Math.round((x0 + x1) / 2 - s.view.w / z / 2), y: Math.round((y0 + y1) / 2 - shownH / z / 2) } });
+  const after = { x: Math.round((x0 + x1) / 2 - s.view.w / z / 2), y: Math.round((y0 + y1) / 2 - shownH / z / 2) };
+  moved = { before: moved?.before ?? s.cam, after };
+  store.set({ cam: after });
 }
 
 /** Phone: the bottom row that opens apparatus, chemicals or the inspector over the board. */
@@ -39,6 +54,10 @@ export function Dock() {
     if (!on && s === 'inspector') requestAnimationFrame(revealSelection);
   };
   const libOn = (name: 'Apparatus' | 'Chemicals') => sheet === 'library' && tab === name;
+  // however the inspector closes (its close button, the dock, a tap on the bench)
+  useEffect(() => {
+    if (sheet !== 'inspector') restoreView();
+  }, [sheet]);
   return (
     <nav className="dock">
       {!viewing && (
