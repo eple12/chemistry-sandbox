@@ -127,3 +127,32 @@ export function drawNameTag(r: Raster, x: number, y: number, s: string, fg: Hex,
     }
   drawText(r, x0 + 2, y0 + 1, s, fg);
 }
+
+/** A small panel of [name, value] rows, its top left at (x, y), with a tail on its left edge pointing at (x - 4, y + 6). */
+export function drawRowsBox(r: Raster, x: number, y: number, rows: [string, string][], fg: Hex, dim: Hex, bg: Hex, edge: Hex) {
+  if (!rows.length) return;
+  const nameW = Math.max(...rows.map(([n]) => textWidth(n)));
+  const valW = Math.max(...rows.map(([, v]) => textWidth(v)));
+  const w = 3 + nameW + 8 + valW + 3;
+  const h = 2 + rows.length * (LINE + 1) + 1;
+  const x0 = Math.round(x);
+  const y0 = Math.round(y);
+  for (let j = -1; j <= h; j++)
+    for (let i = -1; i <= w; i++) {
+      if ((i === -1 || i === w) && (j === -1 || j === h)) continue;
+      const rim = i === -1 || i === w || j === -1 || j === h;
+      r.set(x0 + i, y0 + j, rim ? edge : bg);
+    }
+  // the tail, pointing left at the vessel
+  const ty = y0 + 6;
+  for (let k = 1; k <= 4; k++) {
+    const half = 4 - k;
+    for (let d = -half; d <= half; d++) r.set(x0 - 1 - k, ty + d, Math.abs(d) === half ? edge : bg);
+  }
+  for (let d = -3; d <= 3; d++) r.set(x0 - 1, ty + d, bg);
+  rows.forEach(([n, v], i) => {
+    const ry = y0 + 2 + i * (LINE + 1);
+    drawText(r, x0 + 3, ry, n, fg);
+    drawText(r, x0 + w - 3 - textWidth(v), ry, v, dim);
+  });
+}

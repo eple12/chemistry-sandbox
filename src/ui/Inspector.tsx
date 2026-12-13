@@ -506,23 +506,18 @@ function Procedure({ w, exp }: { w: World; exp: Experiment }) {
   );
 }
 
-const SCENE_KEY = 'chem-sandbox:sceneUnderProps';
-
 export function Inspector() {
   const selection = useStore((s) => s.selection);
   const exp = useStore((s) => s.exp);
   const w = useWorld();
   const sel = selection.map((id) => w.objs[id]).filter(Boolean);
   const sheet = useSheet();
-  const [sceneOpen, setOpen] = useState(() => localStorage.getItem(SCENE_KEY) !== '0');
-  const setSceneOpen = (v: boolean) => {
-    setOpen(v);
-    try {
-      localStorage.setItem(SCENE_KEY, v ? '1' : '0');
-    } catch {
-      // remembered for this visit only
-    }
-  };
+  // picking something folds the scene away; it opens again on request
+  const [sceneOpen, setSceneOpen] = useState(false);
+  const picked = sel.length > 0;
+  useEffect(() => {
+    if (picked) setSceneOpen(false);
+  }, [picked]);
   return (
     <aside className={'panel right' + (sheet === 'inspector' ? ' open' : '')}>
       <div className="head">
@@ -543,7 +538,7 @@ export function Inspector() {
         <div className={'pane2' + (sceneOpen ? ' open' : '')}>
           <div className="head fold" onClick={() => setSceneOpen(!sceneOpen)}>
             <span>{t('Scene')}</span>
-            <IconButton icon={sceneOpen ? 'minus' : 'plus'} tip={sceneOpen ? t('Fold') : t('Show')} onClick={() => undefined} />
+            <IconButton icon={sceneOpen ? 'minus' : 'plus'} tip={sceneOpen ? t('Fold') : t('Show')} onClick={() => setSceneOpen(!sceneOpen)} />
           </div>
           {sceneOpen && (
             <div className="body list">

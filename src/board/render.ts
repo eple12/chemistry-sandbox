@@ -1,7 +1,7 @@
 // Board frame: paper, dot grid, shadows, apparatus back to front, outlines, rings, tubes, readouts.
 import { word } from '../art/color';
 import { ACCENT, BOARD_BG, GLASS, GRID_DOT, HOUSING, PANEL, SHADOW, UI, WARN } from '../art/palette';
-import { drawNameTag, textWidth } from '../art/text';
+import { drawNameTag, drawRowsBox } from '../art/text';
 import { contentLines } from '../model/contentLines';
 import { labelOf } from '../model/labels';
 import { Raster, hull, type Pt } from '../art/raster';
@@ -366,9 +366,7 @@ export function renderBoard(r: Raster, s: State, w: World) {
     const b = frame.boxes.get(id);
     const o = w.objs[id];
     if (!b || !o?.mix) continue;
-    const lines = contentLines(o.mix);
-    // left edges in line
-    lines.forEach((l, i) => drawNameTag(r, b.x1 + 4 + (textWidth(l) + 4) / 2, b.y0 + 4 + i * 11, l, UI.text, UI.panelHi, UI.line));
+    drawRowsBox(r, b.x1 + 7, b.y0 + 2, contentLines(o.mix), UI.text, UI.text, UI.panelHi, UI.line);
   }
 
   // several probes in one vessel: stack their tags instead of overlapping them
