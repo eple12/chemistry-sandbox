@@ -30,7 +30,7 @@ import {
   type Person,
   type Post,
 } from '../cloud/gallery';
-import { Icon, IconButton } from './parts';
+import { Icon, IconButton, SearchBox } from './parts';
 import { scenes, when } from './when';
 import { at, openHandlePicker } from './Handle';
 
@@ -467,12 +467,3 @@ export function MembersView() {
   );
 }
 
-/** A search field with a small magnifier in front. */
-function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
-  return (
-    <label className="find">
-      <Icon name="search" />
-      <input className="num name-in" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} />
-    </label>
-  );
-}

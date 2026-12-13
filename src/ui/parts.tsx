@@ -1,7 +1,8 @@
 import { iconUrl, type IconName } from '../art/icons';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { UI } from '../art/palette';
 import { t } from '../i18n';
+import { coarse } from './layout';
 
 export function Icon({ name, off }: { name: IconName; off?: boolean }) {
   return <img className="icon" src={iconUrl(name, off ? UI.textOff : UI.text)} alt="" draggable={false} />;
@@ -22,6 +23,52 @@ export function IconButton(props: { icon: IconName; tip: string; onClick: () => 
     >
       <Icon name={props.icon} off={props.disabled} />
     </button>
+  );
+}
+
+/** A remove button that asks once: the first press turns it into a labelled red button, the second removes.
+ *  `always` asks with a mouse too; otherwise only a finger, which slips more easily, is asked. */
+export function ConfirmButton(props: { icon: IconName; tip: string; label: string; onConfirm: () => void; always?: boolean }) {
+  const [armed, setArmed] = useState(false);
+  const box = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!armed) return;
+    // a press anywhere else, or a moment's wait, puts the question away
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setArmed(false);
+    };
+    const timer = setTimeout(() => setArmed(false), 4000);
+    document.addEventListener('pointerdown', away, true);
+    return () => {
+      document.removeEventListener('pointerdown', away, true);
+      clearTimeout(timer);
+    };
+  }, [armed]);
+  if (armed)
+    return (
+      <button
+        ref={box}
+        className="tbtn danger confirm"
+        autoFocus
+        onClick={(e) => {
+          e.stopPropagation();
+          setArmed(false);
+          props.onConfirm();
+        }}
+      >
+        {props.label}
+      </button>
+    );
+  return <IconButton icon={props.icon} tip={props.tip} onClick={() => (props.always || coarse() ? setArmed(true) : props.onConfirm())} />;
+}
+
+/** A search field with a small magnifier in front. */
+export function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  return (
+    <label className="find">
+      <Icon name="search" />
+      <input className="num name-in" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} spellCheck={false} />
+    </label>
   );
 }
 

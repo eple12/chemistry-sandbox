@@ -1,5 +1,5 @@
 // Chemical formulas with sub- and superscripts in the small pixel font.
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 /** Split "SO4 2-", "Cu2+", "Ag(NH3)2+" into body and charge. */
 function splitCharge(s: string): [string, string] {
@@ -43,18 +43,31 @@ function body(s: string, key: string): ReactNode[] {
   return out;
 }
 
+/** A word that is a formula: it starts with an element symbol or a bracket. "0.1", "M" or "진한" are not. */
+const isFormula = (w: string) => /^[A-Z(\[]/.test(w) && /\d/.test(w) && !/^[A-Z]$/.test(w);
+
 export function Formula({ text }: { text: string }) {
-  // a trailing concentration ("HCl 0.1 M") stays plain
-  const m = /^(\S+)( .*)?$/.exec(text);
-  const head = m?.[1] ?? text;
-  const rest = m?.[2] ?? '';
   const ionic = /[+-]$/.test(text) || / \d*[+-]$/.test(text);
-  const [b, charge] = ionic ? splitCharge(text) : [head, ''];
+  if (ionic) {
+    const [b, charge] = splitCharge(text);
+    return (
+      <span className="formula">
+        {body(b, 'b')}
+        {charge && <sup className="fsup">{charge}</sup>}
+      </span>
+    );
+  }
+  // word by word: the formula gets its subscripts wherever it stands ("진한 H2SO4", "CuSO4 5H2O"),
+  // a concentration ("HCl 0.1 M") stays plain
+  const words = text.split(' ');
   return (
     <span className="formula">
-      {body(b, 'b')}
-      {charge && <sup className="fsup">{charge}</sup>}
-      {!ionic && rest}
+      {words.map((w, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' '}
+          {i === 0 || isFormula(w) ? body(w, 'w' + i) : w}
+        </Fragment>
+      ))}
     </span>
   );
 }

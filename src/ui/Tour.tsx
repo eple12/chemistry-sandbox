@@ -8,6 +8,7 @@ import { store, useStore } from '../model/store';
 import type { Task } from '../sim/timeline';
 import { taskDone, useDids } from '../model/tour';
 import { Icon, IconButton } from './parts';
+import { useLayout, useSheet } from './layout';
 
 let folded = false;
 const listeners = new Set<() => void>();
@@ -31,6 +32,13 @@ export function Tour() {
   const si = useStore((s) => s.scene);
   const viewing = useStore((s) => !!s.viewer);
   const isFolded = useFolded();
+  // on a tablet the apparatus sheet comes out on the left, where the card sits: the card moves right,
+  // so what to do stays readable while picking
+  const layout = useLayout();
+  const sheet = useSheet();
+  const aside = layout === 'mid' && sheet === 'library';
+  // on a phone a sheet comes up from below over the bench: the card keeps to the one step to do now
+  const brief = layout === 'narrow' && !!sheet;
   useDids();
   const scene = exp.scenes[si];
   const tasks = scene?.tasks ?? [];
@@ -56,7 +64,7 @@ export function Tour() {
 
   if (isFolded)
     return (
-      <button className={'tour folded' + (all ? ' all' : '')} onClick={() => setFolded(false)}>
+      <button className={'tour folded' + (all ? ' all' : '') + (aside ? ' aside' : '')} onClick={() => setFolded(false)}>
         <Icon name="book" />
         <span>{t('Try it')}</span>
         {count && <span className="tcount">{count}</span>}
@@ -64,28 +72,32 @@ export function Tour() {
     );
 
   return (
-    <div className="tour">
+    <div className={'tour' + (aside ? ' aside' : '')}>
       <div className="thead">
         <Icon name="book" />
         <span className="tname">{scene.name}</span>
         {count && <span className={'tcount' + (all ? ' all' : '')}>{count}</span>}
         <IconButton icon="minus" tip={t('Fold')} onClick={() => setFolded(true)} />
       </div>
-      <div className="tbody">
-        {scene.note && <div className="tnote">{scene.note}</div>}
-        {!viewing && steps.length > 0 && (
-          <>
-            <div className="sub">{t('Build it')}</div>
-            {steps.map(row)}
-          </>
-        )}
-        {!viewing && tries.length > 0 && (
-          <>
-            <div className="sub">{t('Try it')}</div>
-            {tries.map(row)}
-          </>
-        )}
-      </div>
+      {brief ? (
+        next !== undefined && <div className="tbody">{row([tasks[next], next])}</div>
+      ) : (
+        <div className="tbody">
+          {scene.note && <div className="tnote">{scene.note}</div>}
+          {!viewing && steps.length > 0 && (
+            <>
+              <div className="sub">{t('Build it')}</div>
+              {steps.map(row)}
+            </>
+          )}
+          {!viewing && tries.length > 0 && (
+            <>
+              <div className="sub">{t('Try it')}</div>
+              {tries.map(row)}
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

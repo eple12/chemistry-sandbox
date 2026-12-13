@@ -3,8 +3,11 @@
 import { useEffect } from 'react';
 import { t } from '../i18n';
 import { deleteSelection, duplicateSelection, rotateSelection } from '../model/actions';
-import { store, useBusy, useStore } from '../model/store';
-import { setSheet, useLayout, useSheet, type Sheet } from './layout';
+import { store, useBusy, useStore, useWorld } from '../model/store';
+import { coarse, setSheet, useLayout, useSheet, type Sheet } from './layout';
+import { REAGENT } from '../chem/reagents';
+import { KIND } from '../apparatus/registry';
+import { Formula } from './Formula';
 import { IconButton } from './parts';
 import { frame } from '../board/render';
 
@@ -27,7 +30,10 @@ function revealSelection() {
   const board = document.querySelector('.board')?.getBoundingClientRect();
   const sheet = document.querySelector('.panel.open')?.getBoundingClientRect();
   if (!boxes.length || !board || !sheet) return;
-  const dpr = window.devicePixelRatio || 1;
+  // canvas pixels per CSS pixel, as the board measures its pointers
+  const cv = document.querySelector('.board canvas') as HTMLCanvasElement | null;
+  const cw = cv?.getBoundingClientRect().width;
+  const dpr = cv && cw ? cv.width / cw : window.devicePixelRatio || 1;
   const x0 = Math.min(...boxes.map((b) => b.x0));
   const x1 = Math.max(...boxes.map((b) => b.x1));
   const y0 = Math.min(...boxes.map((b) => b.y0));
@@ -94,14 +100,44 @@ export function SelBar() {
   );
 }
 
-/** A tapped item from the shelf: where to put it, and a way out. */
+/** A tapped item from the shelf: what is held, where it goes, and a way out. */
 export function PlaceHint() {
-  const armed = useStore((s) => !!s.spawn?.armed);
-  if (!armed) return null;
+  const spawn = useStore((s) => (s.spawn?.armed ? s.spawn : null));
+  if (!spawn) return null;
+  const finger = coarse();
+  const item = spawn.item;
+  const reagent = item.type === 'reagent' ? REAGENT[item.id] : null;
   return (
     <div className="placehint">
-      <span>{t('Tap the bench to place it')}</span>
+      <span className="held">{item.type === 'apparatus' ? t(KIND[item.kind].name) : reagent?.group === 'Mine' ? reagent.name : reagent && <Formula text={t(reagent.label)} />}</span>
+      <span>{reagent ? (finger ? t('Tap a vessel to add it') : t('Click a vessel to add it')) : finger ? t('Tap the bench to place it') : t('Click the bench to place it')}</span>
       <IconButton icon="close" tip={t('Cancel')} onClick={() => store.set({ spawn: null })} />
+    </div>
+  );
+}
+
+/** Tablet and phone, where the shelf is put away: an empty bench says where to start, with the way there.
+ *  A guided scene has its card for that. */
+export function EmptyBench() {
+  const layout = useLayout();
+  const sheet = useSheet();
+  const empty = useStore((s) => {
+    const sc = s.exp.scenes[s.scene];
+    return !s.viewer && !s.whole && !s.spawn && !sc.ops.length && !sc.note && !sc.tasks?.length;
+  });
+  const objs = useWorld().objs;
+  if (layout === 'wide' || sheet || !empty || Object.keys(objs).length) return null;
+  return (
+    <div className="emptybench">
+      <button
+        className="tbtn primary"
+        onClick={() => {
+          store.set({ libraryTab: 'Apparatus' });
+          setSheet('library');
+        }}
+      >
+        {t('Pick apparatus')}
+      </button>
     </div>
   );
 }

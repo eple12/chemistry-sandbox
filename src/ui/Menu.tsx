@@ -2,12 +2,14 @@ import { forgetDids } from '../model/tour';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { logoUrl } from '../art/logo';
 import { library, type Entry } from '../model/library';
-import { store, useStore } from '../model/store';
+import { exampleCopy, store, useStore } from '../model/store';
 import { benchPicture, placedIn } from '../model/thumb';
 import { tutorialExperiment } from '../model/tutorial';
 import { newExperiment, timeline } from '../sim/timeline';
 import { exportExperiment, readExperimentFile } from './files';
 import { Icon, IconButton, FullscreenButton } from './parts';
+import { coarse } from './layout';
+import type { IconName } from '../art/icons';
 import { APP_NAME } from './Splash';
 import { scenes, when } from './when';
 import { GalleryView, MembersView, PostPop, RankBadge } from './Gallery';
@@ -38,13 +40,9 @@ function openEntry(id: string) {
   else store.say(tr('This experiment could not be read'));
 }
 
+/** A blank bench; it joins the list with its first change, so an untouched one leaves nothing behind. */
 function create(folder: string | null) {
-  const exp = blank();
-  try {
-    store.open(exp, library.create(exp, folder));
-  } catch {
-    store.say(tr('Could not save: storage full'));
-  }
+  store.openUnsaved(blank(), folder);
 }
 
 /** A name that edits in place. */
@@ -86,30 +84,45 @@ function TutorialCard() {
       // the scene as the steps build it
       const exp = tutorialExperiment(true);
       const i = TUTORIAL_PIC;
-      tutorialPic = benchPicture(timeline.at(exp, i, exp.scenes[i].length), store.get(), placedIn(exp, i));
+      tutorialPic = benchPicture(timeline.at(exp, i, exp.scenes[i].length), store.get(), placedIn(exp, i), true);
       setPic(tutorialPic);
     }, 50);
     return () => clearTimeout(t);
   }, [pic]);
   const exp = tutorialExperiment();
+  // worked on before: the card carries on from there, with a way to start over
+  const copy = exampleCopy(TUTORIAL);
+  const fresh = () => {
+    forgetDids();
+    store.openUnsaved(tutorialExperiment(), null, TUTORIAL);
+  };
   return (
-    <div
-      className="card example"
-      onClick={() => {
-        forgetDids();
-        store.open(tutorialExperiment(), null);
-      }}
-    >
+    <div className="card example" onClick={() => (copy ? openEntry(copy) : fresh())}>
       <div className="cpic">{pic && <img src={pic} alt="" draggable={false} />}</div>
       <div className="cmeta">
         <span className="ctitle">
           <Icon name="book" /> <span className="fit">{tr(exp.title)}</span>
         </span>
-        <span className="dim">{scenes(exp.scenes.length)}</span>
+        <span className="dim">
+          {scenes(exp.scenes.length)}
+          {copy && (
+            <>
+              <span className="sep" />
+              <span className="accent">{tr('Continue')}</span>
+            </>
+          )}
+        </span>
       </div>
+      {copy && (
+        <div className="cacts" onClick={(ev) => ev.stopPropagation()}>
+          <IconButton icon="start" tip={tr('Start over')} onClick={fresh} />
+        </div>
+      )}
     </div>
   );
 }
+
+const TUTORIAL = 'tutorial';
 
 /** The public link of an experiment: made when opened, copied, or taken down. */
 export function SharePop({ id, onClose }: { id: string; onClose: () => void }) {
@@ -166,6 +179,16 @@ export function SharePop({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
+/** A row of a card's list on a touch screen. */
+function MenuItem({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
+  return (
+    <button className="mrow" onClick={onClick}>
+      <Icon name={icon} />
+      <span>{label}</span>
+    </button>
+  );
+}
+
 /** Ask for a share link: only signed in, since the link lives in the cloud. */
 export function canShare(): boolean {
   if (!cloudState().on) return false;
@@ -182,14 +205,17 @@ function Card({ e, folders }: { e: Entry; folders: { id: string; name: string }[
   const [deleting, setDeleting] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [posting, setPosting] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const touch = coarse();
   const cloud = useCloud();
   const ref = useRef<HTMLDivElement>(null);
   const pic = library.thumb(e.id);
   // a click elsewhere closes the folder list and the delete question
   useEffect(() => {
-    if (!moving && !deleting && !sharing && !posting) return;
+    if (!moving && !deleting && !sharing && !posting && !menu) return;
     const away = (ev: PointerEvent) => {
       if (!ref.current?.contains(ev.target as Node)) {
+        setMenu(false);
         setMoving(false);
         setDeleting(false);
         setSharing(false);
@@ -198,11 +224,11 @@ function Card({ e, folders }: { e: Entry; folders: { id: string; name: string }[
     };
     window.addEventListener('pointerdown', away);
     return () => window.removeEventListener('pointerdown', away);
-  }, [moving, deleting, sharing, posting]);
+  }, [moving, deleting, sharing, posting, menu]);
   return (
     <div
       ref={ref}
-      className={'card' + (moving || deleting || sharing || posting ? ' held' : '')}
+      className={'card' + (moving || deleting || sharing || posting || menu ? ' held' : '')}
       draggable={!renaming}
       onDragStart={(ev) => {
         ev.dataTransfer.setData('text/x-experiment', e.id);
@@ -237,22 +263,49 @@ function Card({ e, folders }: { e: Entry; folders: { id: string; name: string }[
           )}
         </span>
       </div>
-      <div className="cacts" onClick={(ev) => ev.stopPropagation()}>
-        <IconButton icon="pencil" tip={tr('Rename')} onClick={() => setRenaming(true)} />
-        <IconButton icon="folder" tip={tr('Move to folder')} onClick={() => setMoving(!moving)} />
-        <IconButton icon="duplicate" tip={tr('Duplicate')} onClick={() => library.duplicate(e.id)} />
-        <IconButton
-          icon="save"
-          tip={tr('Export JSON')}
-          onClick={() => {
-            const exp = library.read(e.id);
-            if (exp) exportExperiment(exp);
-          }}
-        />
-        {cloud.on && <IconButton icon="link" tip={tr('Share link')} onClick={() => canShare() && setSharing(true)} />}
-        {cloud.rank && canPost() && <IconButton icon="gallery" tip={tr('Post to the gallery')} onClick={() => setPosting(true)} />}
-        <IconButton icon="trash" tip={tr('Delete')} onClick={() => setDeleting(true)} />
-      </div>
+      {touch ? (
+        // a finger gets one button and a list with words: six small icons over the picture are easy to miss-tap
+        <div className="cacts one" onClick={(ev) => ev.stopPropagation()}>
+          <IconButton icon="more" tip={tr('More')} onClick={() => setMenu(!menu)} />
+        </div>
+      ) : (
+        <div className="cacts" onClick={(ev) => ev.stopPropagation()}>
+          <IconButton icon="pencil" tip={tr('Rename')} onClick={() => setRenaming(true)} />
+          <IconButton icon="folder" tip={tr('Move to folder')} onClick={() => setMoving(!moving)} />
+          <IconButton icon="duplicate" tip={tr('Duplicate')} onClick={() => library.duplicate(e.id)} />
+          <IconButton
+            icon="save"
+            tip={tr('Export JSON')}
+            onClick={() => {
+              const exp = library.read(e.id);
+              if (exp) exportExperiment(exp);
+            }}
+          />
+          {cloud.on && <IconButton icon="link" tip={tr('Share link')} onClick={() => canShare() && setSharing(true)} />}
+          {cloud.rank && canPost() && <IconButton icon="gallery" tip={tr('Post to the gallery')} onClick={() => setPosting(true)} />}
+          <IconButton icon="trash" tip={tr('Delete')} onClick={() => setDeleting(true)} />
+        </div>
+      )}
+      {menu && (
+        <div className="cpop cmenu" onClick={(ev) => ev.stopPropagation()}>
+          <MenuItem icon="pencil" label={tr('Rename')} onClick={() => (setMenu(false), setRenaming(true))} />
+          <MenuItem icon="folder" label={tr('Move to folder')} onClick={() => (setMenu(false), setMoving(true))} />
+          <MenuItem icon="duplicate" label={tr('Duplicate')} onClick={() => (setMenu(false), library.duplicate(e.id))} />
+          <MenuItem
+            icon="save"
+            label={tr('Export JSON')}
+            onClick={() => {
+              setMenu(false);
+              const exp = library.read(e.id);
+              if (exp) exportExperiment(exp);
+            }}
+          />
+          {cloud.on && <MenuItem icon="link" label={tr('Share link')} onClick={() => (setMenu(false), canShare() && setSharing(true))} />}
+          {cloud.rank && canPost() && <MenuItem icon="gallery" label={tr('Post to the gallery')} onClick={() => (setMenu(false), setPosting(true))} />}
+          <div className="msep" />
+          <MenuItem icon="trash" label={tr('Delete')} onClick={() => (setMenu(false), setDeleting(true))} />
+        </div>
+      )}
       {sharing && <SharePop id={e.id} onClose={() => setSharing(false)} />}
       {posting && <PostPop id={e.id} onClose={() => setPosting(false)} />}
       {moving && (

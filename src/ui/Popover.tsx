@@ -69,7 +69,8 @@ export function Popover() {
         <span className="unit">{unitName(unit)}</span>
         {p.max !== undefined && unit === 'mL' && (
           <button className="chip" onClick={() => setDraft(String(p.max))}>
-            {t('Max {n}', { n: p.max })}
+            {/* adding, the limit is the room left up to the brim, past the printed size */}
+            {p.mode === 'add' ? t('To the brim {n}', { n: p.max }) : t('Max {n}', { n: p.max })}
           </button>
         )}
       </div>

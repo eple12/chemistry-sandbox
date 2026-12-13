@@ -4,7 +4,7 @@ import { useLayout } from './layout';
 import { t as tr } from '../i18n';
 import { SPEEDS, store, useStore } from '../model/store';
 import { NumField } from './Inspector';
-import { clock, IconButton } from './parts';
+import { clock, ConfirmButton, IconButton } from './parts';
 import { cellsWidth, Num } from './Num';
 
 function SceneTab({ i, name, on }: { i: number; name: string; on: boolean }) {
@@ -38,6 +38,60 @@ function SceneTab({ i, name, on }: { i: number; name: string; on: boolean }) {
     <button ref={btn} className={'stab fit' + (on ? ' on' : '')} onClick={() => store.setScene(i)} onDoubleClick={() => !store.get().viewer && setEdit(true)}>
       {name}
     </button>
+  );
+}
+
+/** The scene tabs scroll sideways; an arrow shows at each end that has more past it, and pages there. */
+function SceneTabs({ children }: { children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ l: false, r: false });
+  useEffect(() => {
+    const el = box.current!;
+    const check = () => {
+      const l = el.scrollLeft > 1;
+      const r = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setMore((m) => (m.l === l && m.r === r ? m : { l, r }));
+    };
+    check();
+    // when the row narrows (the remove button asking to confirm, say), the open scene stays in sight
+    let width = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth !== width) {
+        width = el.clientWidth;
+        const on = el.querySelector<HTMLElement>('.stab.on')?.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        if (on && on.right > box.right) el.scrollLeft += on.right - box.right;
+        else if (on && on.left < box.left) el.scrollLeft -= box.left - on.left;
+      }
+      check();
+    });
+    ro.observe(el);
+    for (const c of el.children) ro.observe(c);
+    el.addEventListener('scroll', check, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener('scroll', check);
+    };
+  });
+  const page = (dir: number) => {
+    const el = box.current!;
+    el.scrollBy({ left: dir * el.clientWidth * 0.7, behavior: 'smooth' });
+  };
+  return (
+    <>
+      {more.l && <IconButton className="snav" icon="prev" tip={tr('Earlier scenes')} onClick={() => page(-1)} />}
+      <div
+        ref={box}
+        className={'stabs' + (more.l ? ' more-l' : '') + (more.r ? ' more-r' : '')}
+        onWheel={(e) => {
+          // a mouse wheel scrolls the tabs sideways
+          e.currentTarget.scrollLeft += e.deltaY;
+        }}
+      >
+        {children}
+      </div>
+      {more.r && <IconButton className="snav" icon="next" tip={tr('Later scenes')} onClick={() => page(1)} />}
+    </>
   );
 }
 
@@ -169,7 +223,7 @@ function Scrubber() {
 
   return (
     <>
-      <IconButton className="tzoom" icon="minus" tip={tr('Zoom timeline out')} disabled={!win} onClick={() => zoomAt(Math.min(Math.max(t, v0), v1), 2)} />
+      <IconButton className="tzoom" icon="zoomOut" tip={tr('Zoom timeline out')} disabled={!win} onClick={() => zoomAt(Math.min(Math.max(t, v0), v1), 2)} />
       <div
         className="scrub"
         ref={track}
@@ -259,7 +313,7 @@ function Scrubber() {
           />
         )}
       </div>
-      <IconButton className="tzoom" icon="plus" tip={tr('Zoom timeline in')} disabled={span <= MIN_SPAN + 1e-9} onClick={() => zoomAt(Math.min(Math.max(t, v0), v1), 0.5)} />
+      <IconButton className="tzoom" icon="zoomIn" tip={tr('Zoom timeline in')} disabled={span <= MIN_SPAN + 1e-9} onClick={() => zoomAt(Math.min(Math.max(t, v0), v1), 0.5)} />
     </>
   );
 }
@@ -326,32 +380,31 @@ export function SceneBar() {
   return (
     <section className="scenes">
       <div className="srow">
-        <div
-          className="stabs"
-          onWheel={(e) => {
-            // a mouse wheel scrolls the tabs sideways
-            e.currentTarget.scrollLeft += e.deltaY;
-          }}
-        >
+        <SceneTabs>
           {whole ? (
             <span className="stab on fit">{tr('Whole experiment')}</span>
           ) : (
             exp.scenes.map((s, i) => <SceneTab key={s.id} i={i} name={s.name} on={i === si} />)
           )}
-        </div>
+        </SceneTabs>
         {!viewing && !whole && <IconButton icon="plus" tip={tr('New scene')} onClick={() => store.addScene()} />}
         <div className="spacer" />
-        {!viewing && !whole && exp.scenes.length > 1 && <IconButton icon="trash" tip={tr('Delete scene')} onClick={() => store.deleteScene(si)} />}
-        <button
-          className={'chip' + (whole ? ' on' : '')}
-          onClick={() => {
-            const s = store.get();
-            if (s.whole) store.set({ whole: false, playing: false });
-            else store.set({ whole: true, scene: 0, playhead: 0, playing: false, selection: [] });
-          }}
-        >
-          {tr('Play through')}
-        </button>
+        {!viewing && !whole && exp.scenes.length > 1 && (
+          <ConfirmButton always icon="trash" tip={tr('Delete scene')} label={tr('Delete scene')} onConfirm={() => store.deleteScene(si)} />
+        )}
+        {exp.scenes.length > 1 && (
+          <button
+            className={'chip' + (whole ? ' on' : '')}
+            onClick={() => {
+              const s = store.get();
+              if (s.whole) store.set({ whole: false, playing: false });
+              // straight into playing: the button says it plays
+              else store.set({ whole: true, scene: 0, playhead: 0, playing: true, selection: [] });
+            }}
+          >
+            {whole ? tr('Back to scenes') : tr('Play through')}
+          </button>
+        )}
       </div>
       <div className="srow play">
         <IconButton icon="start" tip={tr('To start')} onClick={() => store.set(whole ? { scene: 0, playhead: 0, playing: false } : { playhead: 0, playing: false })} />
@@ -383,8 +436,15 @@ export function SceneBar() {
         <span className="clock" style={{ width: `calc(var(--p) * ${cellsWidth(fmt(whole ? total : scene.length))})` }}>
           <Num text={fmt(whole ? starts[si] + t : t)} />
         </span>
-        {whole ? <span className="val">{total}</span> : viewing ? <span className="val">{scene.length}</span> : <NumField value={scene.length} onCommit={(v) => store.updateScene(si, { length: Math.max(1, Math.min(3600, Math.round(v))) })} />}
-        <span className="unit">s</span>
+        {/* the whole experiment runs for minutes: its length reads as a time, not a count of seconds */}
+        {whole ? (
+          <span className="val total">{tickLabel(total, 1)}</span>
+        ) : (
+          <>
+            {viewing ? <span className="val">{scene.length}</span> : <NumField value={scene.length} onCommit={(v) => store.updateScene(si, { length: Math.max(1, Math.min(3600, Math.round(v))) })} />}
+            <span className="unit">s</span>
+          </>
+        )}
       </div>
     </section>
   );

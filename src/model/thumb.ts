@@ -4,7 +4,7 @@ import { Raster } from '../art/raster';
 import { drawnMM, Z_PER_MM } from '../apparatus/geometry';
 import { project } from '../board/iso';
 import { renderBoard } from '../board/render';
-import { baseZ, type World } from '../sim/world';
+import { baseZ, type Obj, type World } from '../sim/world';
 import type { Experiment } from '../sim/timeline';
 import { library } from './library';
 import { flushSave, store, type State } from './store';
@@ -22,8 +22,35 @@ function devicePerUi() {
 export const placedIn = (exp: Experiment, scene: number) =>
   new Set((exp.scenes[scene]?.ops ?? []).flatMap((o) => (o.type === 'place' ? [o.obj] : [])));
 
-/** The bench of w, centred on the objects in focus that are there, or on everything. */
-export function benchPicture(w: World, base: State, focus?: Set<number>): string {
+/** Only the objects in focus, with what they stand on and what stands on them: other apparatus would be
+ *  cut by the picture's edge. */
+function isolate(w: World, focus: Set<number>): World {
+  const keep = new Set<number>();
+  // down the stack an object stands on: does it come to one in focus?
+  const reaches = (id: number) => {
+    const seen = new Set<number>();
+    let o: Obj | undefined = w.objs[id];
+    while (o && !seen.has(o.id)) {
+      if (focus.has(o.id)) return true;
+      seen.add(o.id);
+      o = o.on !== null ? w.objs[o.on] : undefined;
+    }
+    return false;
+  };
+  for (const o of Object.values(w.objs)) if (reaches(o.id)) keep.add(o.id);
+  for (const id of [...keep]) for (let o = w.objs[id]; o && o.on !== null && !keep.has(o.on); o = w.objs[o.on]) keep.add(o.on);
+  if (!keep.size) return w;
+  const objs: World['objs'] = {};
+  for (const id of keep) objs[id] = w.objs[id];
+  const links: World['links'] = {};
+  for (const [k, l] of Object.entries(w.links)) if (keep.has(l.a) && keep.has(l.b)) links[+k] = l;
+  return { ...w, objs, links };
+}
+
+/** The bench of w, centred on the objects in focus that are there, or on everything.
+ *  `alone` leaves out everything not in focus. */
+export function benchPicture(w: World, base: State, focus?: Set<number>, alone = false): string {
+  if (alone && focus?.size) w = isolate(w, focus);
   const all = Object.values(w.objs);
   const picked = focus ? all.filter((o) => focus.has(o.id)) : [];
   const objs = picked.length ? picked : all;

@@ -447,6 +447,7 @@ class Store {
   open(exp: Experiment, current: string | null, viewer: State['viewer'] = null) {
     flushSave();
     saved = exp;
+    unsaved = { folder: null };
     this.set({
       exp,
       current,
@@ -471,6 +472,15 @@ class Store {
     });
     // the bench may not be laid out yet; it focuses itself when it is
     if (exp.scenes[0]?.note && this.state.view.w) this.focusScene(0);
+  }
+
+  /** Open an experiment that is not in the library yet: its first change saves it, into this folder.
+   *  An example remembers the entry it became, so its card picks up there next time. */
+  openUnsaved(exp: Experiment, folder: string | null, example?: string) {
+    this.open(exp, null);
+    unsaved = { folder, example };
+    // an empty bench starts with what goes on it first
+    this.set({ libraryTab: 'Apparatus' });
   }
 
   /** Save and go back to the main menu. */
@@ -568,6 +578,29 @@ export function useWorld(): World {
 // A built-in example becomes a library entry the first time it is changed.
 let saveTimer = 0;
 let saved = store.state.exp;
+/** For an experiment not saved yet: the folder it goes in, and the example it came from. */
+let unsaved: { folder: string | null; example?: string } = { folder: null };
+
+const EXAMPLES_KEY = 'chem-sandbox:example-copies';
+function exampleCopies(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(EXAMPLES_KEY) ?? '{}') ?? {};
+  } catch {
+    return {};
+  }
+}
+/** The library entry an example became when it was first changed, if it is still there. */
+export function exampleCopy(example: string): string | null {
+  const id = exampleCopies()[example];
+  return id && library.get().items.some((e) => e.id === id) ? id : null;
+}
+function rememberExampleCopy(example: string, id: string) {
+  try {
+    localStorage.setItem(EXAMPLES_KEY, JSON.stringify({ ...exampleCopies(), [example]: id }));
+  } catch {
+    /* the card starts over next time */
+  }
+}
 
 function writeSave() {
   saveTimer = 0;
@@ -576,7 +609,9 @@ function writeSave() {
   try {
     if (current) library.save(current, exp);
     else {
-      const id = library.create(exp);
+      const id = library.create(exp, unsaved.folder);
+      if (unsaved.example) rememberExampleCopy(unsaved.example, id);
+      unsaved = { folder: null };
       saved = exp;
       store.set({ current: id });
       store.say(t('Saved to My experiments'), true);

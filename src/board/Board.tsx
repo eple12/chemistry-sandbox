@@ -100,8 +100,11 @@ export function Board({ children }: { children?: React.ReactNode }) {
     // ---- pointer helpers ----
     const dev = (e: { clientX: number; clientY: number }) => {
       const r = cv.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      return { vx: (e.clientX - r.left) * dpr, vy: (e.clientY - r.top) * dpr, inside: e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom };
+      // the canvas's own pixels per CSS pixel, as it was sized: the same as devicePixelRatio on most
+      // screens, but right also where the two differ (browser zoom, fractional scaling, emulators)
+      const kx = r.width ? cv.width / r.width : window.devicePixelRatio || 1;
+      const ky = r.height ? cv.height / r.height : kx;
+      return { vx: (e.clientX - r.left) * kx, vy: (e.clientY - r.top) * ky, inside: e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom };
     };
     const art = (vx: number, vy: number) => {
       const s = store.get();

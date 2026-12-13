@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { Computing, Dock, PlaceHint, SelBar } from './ui/Compact';
-import { useLayout } from './ui/layout';
+import { Computing, Dock, EmptyBench, PlaceHint, SelBar } from './ui/Compact';
+import { coarse, useLayout } from './ui/layout';
 import { FullText } from './ui/FullText';
 import { HandlePicker } from './ui/Handle';
 import { FullscreenButton } from './ui/parts';
@@ -65,7 +65,8 @@ function StatusBar() {
   const failed = w.failed.length;
   return (
     <footer className="status">
-      <span className="cell">{cursor ? `X ${cursor.x * CM_PER_TILE}  Y ${cursor.y * CM_PER_TILE} cm` : ''}</span>
+      {/* where the pointer is: a finger has no pointer resting anywhere, so a phone has no use for it */}
+      {!coarse() && <span className="cell">{cursor ? `X ${cursor.x * CM_PER_TILE}  Y ${cursor.y * CM_PER_TILE} cm` : ''}</span>}
       {linking && <span className="cell accent">{t('Click the vessel the tube goes to')}</span>}
       {notice && <span className={'cell ' + (ok ? 'accent' : 'warn')}>{notice}</span>}
       <div className="spacer" />
@@ -153,6 +154,7 @@ function Editor() {
       {!viewing && <Library />}
       <Board>
         <Tour />
+        <EmptyBench />
         <PlaceHint />
         <SelBar />
         <Computing />

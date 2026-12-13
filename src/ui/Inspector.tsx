@@ -1,8 +1,8 @@
 import { did } from '../model/tour';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { describeParts, opTarget } from '../model/describe';
 import { SheetClose } from './Compact';
-import { useSheet } from './layout';
+import { coarse, useSheet } from './layout';
 import { Num } from './Num';
 import { brimML } from '../apparatus/geometry';
 import { KIND, variantOf } from '../apparatus/registry';
@@ -17,7 +17,7 @@ import { balanceText, buretteReading, probeReading, type Obj, type Op, type Worl
 import { brix, instrumentReading, sampleOf, WAVE_DEFAULT, WAVE_MAX, WAVE_MIN } from '../sim/instruments';
 import { Spectrum } from './Spectrum';
 import { Formula } from './Formula';
-import { clock, IconButton } from './parts';
+import { clock, ConfirmButton, Icon, IconButton } from './parts';
 import { t } from '../i18n';
 
 /** A reagent in step text: the formula from the shelf, the name of the user's own substances. */
@@ -261,7 +261,7 @@ function Single({ w, o, exp }: { w: World; o: Obj; exp: Experiment }) {
         <ObjectName id={o.id} exp={exp} />
       </div>
       <div className="row">
-        {size && <span className="dim">{size}</span>}
+        {size && <span className="dim size">{size}</span>}
         <NameTagToggle id={o.id} exp={exp} />
         {o.mix && <ContentTagToggle id={o.id} exp={exp} />}
       </div>
@@ -270,6 +270,12 @@ function Single({ w, o, exp }: { w: World; o: Obj; exp: Experiment }) {
           <span className="name">{labelOf(exp, host.id)}</span>
         </Row>
       )}
+      {/* what the glass weighs belongs with the vessel itself, not under its tubes */}
+      {v.glass ? (
+        <Row label={t('Glass')}>
+          <Val v={String(v.glass)} unit="g" />
+        </Row>
+      ) : null}
       {k.role === 'balance' && (
         <>
           <Row label={t('Reading')}>
@@ -363,7 +369,6 @@ function Single({ w, o, exp }: { w: World; o: Obj; exp: Experiment }) {
         </button>
       )}
       <Tubes w={w} o={o} exp={exp} />
-      {v.glass ? <div className="foot dim">{t('Glass {g} g', { g: v.glass })}</div> : null}
     </>
   );
 }
@@ -380,29 +385,51 @@ const describe = (op: Op, exp: Experiment) => (
 
 const target = opTarget;
 
-/** The scene's guide: what to do in it, shown on the card over the bench. */
+/** The scene's guide: what to do in it, shown on the card over the bench. The card already shows it,
+ *  so here it is one line that opens to edit, and the box grows with the text instead of scrolling. */
 function GuideField({ si, note }: { si: number; note: string }) {
   const viewing = useStore((s) => !!s.viewer);
   const [draft, setDraft] = useState(note);
+  const [editing, setEditing] = useState(false);
+  const area = useRef<HTMLTextAreaElement>(null);
   useEffect(() => setDraft(note), [note, si]);
+  useLayoutEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [draft, editing, si]);
   if (viewing) return null;
   return (
     <>
       <div className="sub">{t('Guide')}</div>
-      <textarea
-        className="guide-in"
-        value={draft}
-        maxLength={600}
-        rows={Math.min(8, Math.max(2, draft.split('\n').length + Math.floor(draft.length / 28)))}
-        placeholder={t('What to do in this scene')}
-        spellCheck={false}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => e.stopPropagation()}
-        onBlur={() => {
-          const n = draft.trim();
-          if (n !== (note ?? '').trim()) store.updateScene(si, { note: n || undefined });
-        }}
-      />
+      {note && !editing ? (
+        <button className="guide-peek" onClick={() => setEditing(true)}>
+          <span className="fit">{note}</span>
+          <Icon name="pencil" />
+        </button>
+      ) : (
+        <textarea
+          ref={area}
+          className="guide-in"
+          value={draft}
+          maxLength={600}
+          rows={2}
+          autoFocus={editing}
+          placeholder={t('What to do in this scene')}
+          spellCheck={false}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === 'Escape') (e.target as HTMLTextAreaElement).blur();
+          }}
+          onBlur={() => {
+            setEditing(false);
+            const n = draft.trim();
+            if (n !== (note ?? '').trim()) store.updateScene(si, { note: n || undefined });
+          }}
+        />
+      )}
     </>
   );
 }
@@ -445,7 +472,7 @@ function Procedure({ w, exp }: { w: World; exp: Experiment }) {
     <>
       <GuideField si={si} note={scene.note ?? ''} />
       <div className="sub">{t('Steps')}</div>
-      {!scene.ops.length && <div className="row dim">{t('Drag apparatus onto the bench')}</div>}
+      {!scene.ops.length && <div className="row dim">{t(coarse() ? 'Tap apparatus on the shelf, then the bench' : 'Drag apparatus onto the bench')}</div>}
       {scene.ops.map((op, i) => (
         <div
           key={op.id}
@@ -462,10 +489,11 @@ function Procedure({ w, exp }: { w: World; exp: Experiment }) {
             <span className="time">{clock(op.t)}</span>
           </span>
           <span className="what">{describe(op, exp)}</span>
-          <IconButton
+          <ConfirmButton
             icon="close"
             tip={t('Delete step')}
-            onClick={() => {
+            label={t('Delete')}
+            onConfirm={() => {
               const ops = scene.ops.filter((o) => o.id !== op.id);
               store.updateScene(si, { ops });
               did('deleteStep');
@@ -484,6 +512,7 @@ export function Inspector() {
   const sel = selection.map((id) => w.objs[id]).filter(Boolean);
   const sheet = useSheet();
   const whole = useStore((s) => s.whole);
+  const scene = useStore((s) => s.scene);
   // picking something folds the scene away; it opens again on request
   const [sceneOpen, setSceneOpen] = useState(false);
   const picked = sel.length > 0;
@@ -511,7 +540,11 @@ export function Inspector() {
       {sel.length > 0 && !whole && (
         <div className={'pane2' + (sceneOpen ? ' open' : '')}>
           <div className="head fold" onClick={() => setSceneOpen(!sceneOpen)}>
-            <span>{t('Scene')}</span>
+            {/* folded, it still says which scene and how much is in it */}
+            <span className="ftitle">
+              <span className="fit">{exp.scenes[scene].name}</span>
+              <span className="dim">{t(exp.scenes[scene].ops.length === 1 ? '{n} step' : '{n} steps', { n: exp.scenes[scene].ops.length })}</span>
+            </span>
             <IconButton icon={sceneOpen ? 'minus' : 'plus'} tip={sceneOpen ? t('Fold') : t('Show')} onClick={() => setSceneOpen(!sceneOpen)} />
           </div>
           {sceneOpen && (

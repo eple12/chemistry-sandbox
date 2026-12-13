@@ -299,6 +299,7 @@ const KO: Record<string, string> = {
   Guide: '안내',
   Steps: '단계',
   'Drag apparatus onto the bench': '기구를 실험대로 끌어오세요',
+  'Tap apparatus on the shelf, then the bench': '기구를 고른 뒤 실험대를 누르세요',
   'Step {n}': '{n}단계',
   'Delete step': '단계 삭제',
 
@@ -629,6 +630,26 @@ const KO: Record<string, string> = {
   'Add a scene': '장면 추가하기',
   'Delete a step you added': '직접 추가한 단계 지우기',
   'Export it as a file': '파일로 내보내기',
+  // the example card, after the tutorial was worked on
+  Continue: '이어서 하기',
+  'Start over': '처음부터',
+  // scenes and the timeline
+  'Back to scenes': '장면으로',
+  'Earlier scenes': '앞 장면',
+  'Later scenes': '뒤 장면',
+  '{n} step': '단계 {n}개',
+  '{n} steps': '단계 {n}개',
+  // the shelf
+  'Find apparatus': '기구 찾기',
+  'Find a chemical': '시약 찾기',
+  'Nothing found': '찾는 것이 없습니다',
+  'Tap a vessel to add it': '넣을 용기를 누르세요',
+  'Click a vessel to add it': '넣을 용기를 누르세요',
+  'Click the bench to place it': '놓을 곳을 실험대에서 누르세요',
+  // a vessel's properties and amounts
+  Glass: '유리',
+  'To the brim {n}': '가득 {n}',
+  'Pick apparatus': '기구 고르기',
 };
 
 if (typeof document !== 'undefined') document.documentElement.lang = lang;

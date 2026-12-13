@@ -17,6 +17,11 @@
 /* Every length is a whole number of UI pixels: calc(var(--p) * n). Colours come from palette.ts as --c-*. */
 :root {
   --p: 2px;
+  /* the scene tabs and the timeline under the bench; taller for fingers */
+  --scenes-h: calc(var(--p) * 46);
+}
+html.touch {
+  --scenes-h: calc(var(--p) * 52);
 }
 
 * {
@@ -59,7 +64,7 @@ input {
   width: var(--app-w);
   height: var(--app-h);
   display: grid;
-  grid-template-rows: calc(var(--p) * 22) 1fr calc(var(--p) * 46) calc(var(--p) * 15);
+  grid-template-rows: calc(var(--p) * 22) 1fr var(--scenes-h) calc(var(--p) * 15);
   grid-template-columns: calc(var(--p) * 128) 1fr calc(var(--p) * 136);
   grid-template-areas:
     'top top top'
@@ -1427,10 +1432,43 @@ html:lang(ko) body {
   flex-shrink: 0;
 }
 
-/* ---- fingers ---- */
+/* ---- fingers: everything that can be tapped is a fingertip across ---- */
 .touch .ibtn {
-  width: calc(var(--p) * 18);
+  width: calc(var(--p) * 20);
+  height: calc(var(--p) * 20);
+}
+.touch .chip {
+  height: calc(var(--p) * 16);
+  padding: 0 calc(var(--p) * 4);
+  line-height: calc(var(--p) * 14);
+}
+.touch .chips {
+  gap: calc(var(--p) * 2);
+}
+.touch .srow {
+  height: calc(var(--p) * 20);
+}
+.touch .srow.play {
+  height: calc(var(--p) * 24);
+}
+.touch .stab {
   height: calc(var(--p) * 18);
+}
+.touch .tabs {
+  height: calc(var(--p) * 20);
+}
+.touch .ritem {
+  min-height: calc(var(--p) * 22);
+}
+.touch .tbtn {
+  height: calc(var(--p) * 20);
+}
+.touch .mrow {
+  height: calc(var(--p) * 24);
+}
+.touch .ttime {
+  min-height: calc(var(--p) * 16);
+  min-width: calc(var(--p) * 26);
 }
 @media (hover: none) {
   .step .ibtn {
@@ -1627,7 +1665,7 @@ html:lang(ko) body {
 [data-layout='narrow'] .app {
   position: relative;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: calc(var(--p) * 22) minmax(0, 1fr) calc(var(--p) * 46) calc(var(--p) * 15);
+  grid-template-rows: calc(var(--p) * 22) minmax(0, 1fr) var(--scenes-h) calc(var(--p) * 15);
   grid-template-areas: 'top' 'board' 'scenes' 'status';
 }
 [data-layout='mid'] .panel.left,
@@ -1636,7 +1674,7 @@ html:lang(ko) body {
   position: absolute;
   z-index: 15;
   top: calc(var(--p) * 22);
-  bottom: calc(var(--p) * 61);
+  bottom: calc(var(--scenes-h) + var(--p) * 15);
   width: calc(var(--p) * 140);
   border-bottom: var(--p) solid var(--c-line);
   box-shadow: calc(var(--p) * 2) 0 0 var(--c-lineSoft);
@@ -1665,7 +1703,7 @@ html:lang(ko) body {
 
 /* phone: a dock under the timeline, the panels as sheets above it */
 [data-layout='narrow'] .app {
-  grid-template-rows: calc(var(--p) * 22) minmax(0, 1fr) calc(var(--p) * 46) calc(var(--p) * 22) calc(var(--p) * 15);
+  grid-template-rows: calc(var(--p) * 22) minmax(0, 1fr) var(--scenes-h) calc(var(--p) * 22) calc(var(--p) * 15);
   grid-template-areas: 'top' 'board' 'scenes' 'dock' 'status';
 }
 .dock {
@@ -1696,7 +1734,7 @@ html:lang(ko) body {
   z-index: 15;
   left: 0;
   right: 0;
-  bottom: calc(var(--p) * 83);
+  bottom: calc(var(--scenes-h) + var(--p) * 37);
   height: 58%;
   border: none;
   border-top: var(--p) solid var(--c-line);
@@ -2210,4 +2248,191 @@ html:lang(ko) body {
   bottom: calc(var(--p) * 1);
   width: var(--p);
   background: var(--c-accent);
+}
+
+/* ---- tidy-ups ---- */
+
+/* the scene tabs: an arrow at an end that has more scenes past it */
+.snav {
+  flex: none;
+}
+.stabs.more-l {
+  box-shadow: inset calc(var(--p) * 2) 0 0 var(--c-lineSoft);
+}
+.stabs.more-r {
+  box-shadow: inset calc(var(--p) * -2) 0 0 var(--c-lineSoft);
+}
+.stabs.more-l.more-r {
+  box-shadow:
+    inset calc(var(--p) * 2) 0 0 var(--c-lineSoft),
+    inset calc(var(--p) * -2) 0 0 var(--c-lineSoft);
+}
+/* the whole experiment's length, as a time */
+.val.total {
+  min-width: 0;
+  color: var(--c-textDim);
+}
+
+/* a remove button asking once, in the row it stands in */
+.tbtn.confirm {
+  flex: none;
+  margin-top: 0;
+  align-self: center;
+  height: calc(var(--p) * 14);
+  padding: 0 calc(var(--p) * 4);
+}
+.touch .tbtn.confirm {
+  height: calc(var(--p) * 20);
+}
+.step .tbtn.confirm {
+  align-self: flex-start;
+}
+
+/* the shelf's search, under its tabs */
+.lfind {
+  flex: none;
+  padding: calc(var(--p) * 3) calc(var(--p) * 4);
+  border-bottom: var(--p) solid var(--c-lineSoft);
+}
+.lfind .find {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.touch .lfind input.num.name-in {
+  height: calc(var(--p) * 20);
+}
+
+/* a tablet with the shelf out on the left: the guide card sits on the right */
+[data-layout='mid'] .tour.aside {
+  left: auto;
+  right: calc(var(--p) * 6);
+}
+
+/* the held item waits for the bench: said at the bottom, clear of the guide card at the top */
+.placehint {
+  top: auto;
+  bottom: calc(var(--p) * 6);
+  max-width: calc(100% - var(--p) * 12);
+}
+.placehint > span:not(.held) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.placehint .held {
+  color: var(--c-accent);
+}
+
+/* the scene's guide in the panel: one line, opened to edit */
+.guide-peek {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--p) * 4);
+  width: 100%;
+  min-height: calc(var(--p) * 16);
+  padding: 0 calc(var(--p) * 2) 0 calc(var(--p) * 3);
+  background: var(--c-panelHi);
+  border: var(--p) solid var(--c-lineSoft);
+  color: var(--c-textDim);
+  text-align: left;
+  cursor: text;
+}
+.guide-peek:hover {
+  border-color: var(--c-accent);
+}
+.guide-peek > .fit {
+  flex: 1;
+}
+.guide-peek > .icon {
+  flex: none;
+}
+.guide-in {
+  overflow: hidden;
+}
+
+/* folded, the scene still says which one it is */
+.ftitle {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--p) * 5);
+  min-width: 0;
+}
+.ftitle > .fit {
+  color: var(--c-text);
+}
+.ftitle > .dim {
+  flex: none;
+}
+/* the last row of a panel is not flush against the bar under it */
+.panel.right > .body.list,
+.pane2 > .body.list {
+  padding-bottom: calc(var(--p) * 8);
+}
+
+/* a card on a touch screen: one button, then a list with words */
+.cacts.one {
+  border: none;
+  background: transparent;
+}
+.cacts.one .ibtn {
+  background: var(--c-panelHi);
+  box-shadow: inset 0 0 0 var(--p) var(--c-lineSoft);
+}
+.cpop.cmenu {
+  padding: calc(var(--p) * 2) 0;
+  min-width: calc(var(--p) * 120);
+  max-height: none;
+  z-index: 6;
+}
+.cpop.cmenu .mrow {
+  width: 100%;
+}
+.msep {
+  height: var(--p);
+  margin: calc(var(--p) * 2) 0;
+  background: var(--c-lineSoft);
+}
+/* a card's lists stay inside it on a narrow screen */
+[data-layout='narrow'] .cpop {
+  left: calc(var(--p) * 2);
+  right: calc(var(--p) * 2);
+  min-width: 0;
+}
+
+/* a tablet's home: the cards share the width instead of one narrow column */
+[data-layout='mid'] .grid {
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--p) * 140), 1fr));
+}
+[data-layout='mid'] .card {
+  width: auto;
+}
+[data-layout='mid'] .cpic {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 176 / 96;
+}
+
+/* an empty bench on a tablet or a phone: where to start */
+.emptybench {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--p) * 4);
+  pointer-events: none;
+}
+.emptybench .tbtn {
+  margin-top: 0;
+  align-self: center;
+  pointer-events: auto;
+}
+
+/* a vessel's size stays on one line beside its toggles */
+.row > .size {
+  flex: none;
+  white-space: nowrap;
 }
