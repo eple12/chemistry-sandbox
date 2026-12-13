@@ -69,6 +69,8 @@ export interface State {
   computed: number;
   playing: boolean;
   speed: number;
+  /** Playing the experiment through: its scenes as one timeline, steps shown as bubbles on the bench. */
+  whole: boolean;
   selection: readonly number[];
   hover: number;
   zoom: number;
@@ -405,6 +407,24 @@ class Store {
     this.commit({ ...exp, scenes }, extra);
   }
 
+  /** Where each scene starts on the whole experiment's timeline, and where the last one ends. */
+  starts(): number[] {
+    const out = [0];
+    for (const sc of this.state.exp.scenes) out.push(out[out.length - 1] + sc.length);
+    return out;
+  }
+
+  /** Seek on the whole experiment's timeline: into the scene that holds that moment. */
+  seekWhole(T: number) {
+    const st = this.starts();
+    const end = st[st.length - 1];
+    T = Math.max(0, Math.min(end, T));
+    let i = 0;
+    while (i < st.length - 2 && T >= st[i + 1]) i++;
+    const len = this.state.exp.scenes[i].length;
+    this.set({ scene: i, playhead: Math.max(0, Math.min(len, snapT(T - st[i]))), drag: null, spawn: null, popover: null });
+  }
+
   seek(t: number) {
     const len = this.state.exp.scenes[this.state.scene].length;
     this.set({ playhead: Math.max(0, Math.min(len, snapT(t))) });
@@ -437,6 +457,7 @@ class Store {
       scene: 0,
       playhead: 0,
       playing: false,
+      whole: false,
       selection: [],
       drag: null,
       spawn: null,
@@ -507,6 +528,7 @@ export const store = new Store({
   computed: 0,
   playing: false,
   speed: 1,
+  whole: false,
   selection: [],
   hover: 0,
   zoom: defaultZoom(),

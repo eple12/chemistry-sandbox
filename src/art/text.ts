@@ -156,3 +156,44 @@ export function drawRowsBox(r: Raster, x: number, y: number, rows: [string, stri
     drawText(r, x0 + w - 3 - textWidth(v), ry, v, dim);
   });
 }
+
+/** Words broken into lines no wider than `max`. */
+export function wrapText(s: string, max: number): string[] {
+  const out: string[] = [];
+  let line = '';
+  for (const word of s.split(' ')) {
+    const next = line ? line + ' ' + word : word;
+    if (line && textWidth(next) > max) {
+      out.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line) out.push(line);
+  return out;
+}
+
+/** A speech bubble whose tail points down at (x, y): light plate, dark edge, lines of text. */
+export function drawBubble(r: Raster, x: number, y: number, lines: string[], fg: Hex, bg: Hex, edge: Hex) {
+  if (!lines.length) return;
+  const w = 3 + Math.max(...lines.map(textWidth)) + 3;
+  const h = 2 + lines.length * (LINE + 1) + 1;
+  const tip = 4;
+  const x0 = Math.round(x - w / 2);
+  const y0 = Math.round(y - tip - 1 - h);
+  for (let j = -1; j <= h; j++)
+    for (let i = -1; i <= w; i++) {
+      if ((i === -1 || i === w) && (j === -1 || j === h)) continue;
+      const rim = i === -1 || i === w || j === -1 || j === h;
+      r.set(x0 + i, y0 + j, rim ? edge : bg);
+    }
+  // the tail, pointing down
+  const cx = Math.round(x);
+  for (let k = 0; k < tip; k++) {
+    const half = tip - 1 - k;
+    for (let d = -half; d <= half; d++) r.set(cx + d, y0 + h + k, bg);
+    r.set(cx - half - 1, y0 + h + k, edge);
+    r.set(cx + half + 1, y0 + h + k, edge);
+  }
+  r.set(cx, y0 + h + tip, edge);
+  lines.forEach((l, i) => drawText(r, x0 + 3, y0 + 2 + i * (LINE + 1), l, fg));
+}

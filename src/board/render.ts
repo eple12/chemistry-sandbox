@@ -1,7 +1,8 @@
 // Board frame: paper, dot grid, shadows, apparatus back to front, outlines, rings, tubes, readouts.
 import { word } from '../art/color';
 import { ACCENT, BOARD_BG, GLASS, GRID_DOT, HOUSING, PANEL, SHADOW, UI, WARN } from '../art/palette';
-import { drawNameTag, drawRowsBox } from '../art/text';
+import { drawBubble, drawNameTag, drawRowsBox, wrapText } from '../art/text';
+import { describeText, opTarget } from '../model/describe';
 import { contentLines } from '../model/contentLines';
 import { labelOf } from '../model/labels';
 import { Raster, hull, type Pt } from '../art/raster';
@@ -367,6 +368,23 @@ export function renderBoard(r: Raster, s: State, w: World) {
     const o = w.objs[id];
     if (!b || !o?.mix) continue;
     drawRowsBox(r, b.x1 + 7, b.y0 + 2, contentLines(o.mix), UI.text, UI.text, UI.panelHi, UI.line);
+  }
+
+  // played through: each step speaks from the object it acts on, for a few seconds of watching
+  if (s.whole) {
+    const scene = s.exp.scenes[s.scene];
+    const shown = Math.max(3, 3 * s.speed);
+    const latest = new Map<number, string>();
+    for (const op of scene?.ops ?? []) {
+      if (op.t > s.playhead + 1e-6 || s.playhead - op.t > shown) continue;
+      const id = opTarget(op);
+      if (id !== null && w.objs[id]) latest.set(id, describeText(op, s.exp));
+    }
+    for (const [id, text] of latest) {
+      const b = frame.boxes.get(id);
+      if (!b) continue;
+      drawBubble(r, (b.x0 + b.x1) / 2, b.y0 - 2, wrapText(text, 110), UI.text, UI.panelHi, UI.accent);
+    }
   }
 
   // several probes in one vessel: stack their tags instead of overlapping them

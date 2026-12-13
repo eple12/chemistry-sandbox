@@ -72,10 +72,15 @@ const uiPx = () => parseFloat(getComputedStyle(document.documentElement).getProp
 function Scrubber() {
   const exp = useStore((s) => s.exp);
   const si = useStore((s) => s.scene);
-  const t = useStore((s) => s.playhead);
+  const at = useStore((s) => s.playhead);
   const playing = useStore((s) => s.playing);
+  const whole = useStore((s) => s.whole);
   const scene = exp.scenes[si];
-  const len = scene.length;
+  // played through, the timeline runs over every scene
+  const starts = whole ? store.starts() : [0, scene.length];
+  const off = whole ? starts[si] : 0;
+  const len = whole ? starts[starts.length - 1] : scene.length;
+  const t = off + at;
   const track = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(400);
   useEffect(() => {
@@ -85,7 +90,7 @@ function Scrubber() {
   }, []);
   // the visible window in seconds; null shows the whole scene
   const [win, setWin] = useState<[number, number] | null>(null);
-  useEffect(() => setWin(null), [si, len]);
+  useEffect(() => setWin(null), [whole ? -1 : si, len]);
   const [v0, v1] = win ?? [0, len];
   const span = v1 - v0;
 
@@ -133,12 +138,15 @@ function Scrubber() {
     const r = track.current!.getBoundingClientRect();
     const f = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
     store.set({ playing: false });
-    store.seek(v0 + f * span);
+    if (store.get().whole) store.seekWhole(v0 + f * span);
+    else store.seek(v0 + f * span);
     did('scrub');
   };
   const pct = (x: number) => `${((x - v0) / span) * 100}%`;
   const inView = (x: number) => x >= v0 - 1e-9 && x <= v1 + 1e-9;
-  const times = [...new Set(scene.ops.map((o) => o.t))].filter(inView);
+  const times = [...new Set(whole ? exp.scenes.flatMap((sc, i) => sc.ops.map((o) => starts[i] + o.t)) : scene.ops.map((o) => o.t))].filter(inView);
+  // where one scene gives way to the next
+  const bounds = whole ? starts.slice(1, -1).filter(inView) : [];
   // pick the finest step whose labels still fit side by side
   const p = uiPx();
   const perSec = width / Math.max(span, 1e-9);
@@ -218,6 +226,9 @@ function Scrubber() {
             {labelled(x) && <span>{tickLabel(x, step)}</span>}
           </div>
         ))}
+        {bounds.map((x) => (
+          <div key={'b' + x} className="sbound" style={{ left: pct(x) }} />
+        ))}
         {times.map((x) => (
           <div key={x} className="mark" style={{ left: pct(x) }} />
         ))}
@@ -271,6 +282,13 @@ function usePlayback() {
       step = Math.min(step, cost > 0 ? 30 / cost : 2);
       const next = s.playhead + step;
       if (next >= len) {
+        if (s.whole && s.scene < s.exp.scenes.length - 1) {
+          // straight on into the next scene, which starts where this one ended
+          store.set({ scene: s.scene + 1, playhead: Math.min(next - len, s.exp.scenes[s.scene + 1].length) });
+          store.world();
+          raf = requestAnimationFrame(tick);
+          return;
+        }
         store.seek(len);
         store.set({ playing: false });
         return;
@@ -296,8 +314,15 @@ export function SceneBar() {
   const t = useStore((s) => s.playhead);
   const playing = useStore((s) => s.playing);
   const speed = useStore((s) => s.speed);
+  const whole = useStore((s) => s.whole);
   const narrow = useLayout() === 'narrow';
   const scene = exp.scenes[si];
+  const starts = store.starts();
+  const total = starts[starts.length - 1];
+  const atEnd = () => {
+    const s = store.get();
+    return s.whole ? s.scene === s.exp.scenes.length - 1 && s.playhead >= scene.length : s.playhead >= scene.length;
+  };
   return (
     <section className="scenes">
       <div className="srow">
@@ -308,22 +333,34 @@ export function SceneBar() {
             e.currentTarget.scrollLeft += e.deltaY;
           }}
         >
-          {exp.scenes.map((s, i) => (
-            <SceneTab key={s.id} i={i} name={s.name} on={i === si} />
-          ))}
+          {whole ? (
+            <span className="stab on fit">{tr('Whole experiment')}</span>
+          ) : (
+            exp.scenes.map((s, i) => <SceneTab key={s.id} i={i} name={s.name} on={i === si} />)
+          )}
         </div>
-        {!viewing && <IconButton icon="plus" tip={tr('New scene')} onClick={() => store.addScene()} />}
+        {!viewing && !whole && <IconButton icon="plus" tip={tr('New scene')} onClick={() => store.addScene()} />}
         <div className="spacer" />
-        {!viewing && exp.scenes.length > 1 && <IconButton icon="trash" tip={tr('Delete scene')} onClick={() => store.deleteScene(si)} />}
+        {!viewing && !whole && exp.scenes.length > 1 && <IconButton icon="trash" tip={tr('Delete scene')} onClick={() => store.deleteScene(si)} />}
+        <button
+          className={'chip' + (whole ? ' on' : '')}
+          onClick={() => {
+            const s = store.get();
+            if (s.whole) store.set({ whole: false, playing: false });
+            else store.set({ whole: true, scene: 0, playhead: 0, playing: false, selection: [] });
+          }}
+        >
+          {tr('Play through')}
+        </button>
       </div>
       <div className="srow play">
-        <IconButton icon="start" tip={tr('To start')} onClick={() => store.set({ playhead: 0, playing: false })} />
+        <IconButton icon="start" tip={tr('To start')} onClick={() => store.set(whole ? { scene: 0, playhead: 0, playing: false } : { playhead: 0, playing: false })} />
         <IconButton
           icon={playing ? 'pause' : 'play'}
           tip={playing ? tr('Pause') : tr('Play')}
           onClick={() => {
             const s = store.get();
-            if (!s.playing && s.playhead >= scene.length) store.set({ playhead: 0 });
+            if (!s.playing && atEnd()) store.set(s.whole ? { scene: 0, playhead: 0 } : { playhead: 0 });
             store.set({ playing: !s.playing });
           }}
         />
@@ -343,10 +380,10 @@ export function SceneBar() {
         )}
         <Scrubber />
         {/* as wide as the scene's last moment, so the timeline beside it keeps its length */}
-        <span className="clock" style={{ width: `calc(var(--p) * ${cellsWidth(fmt(scene.length))})` }}>
-          <Num text={fmt(t)} />
+        <span className="clock" style={{ width: `calc(var(--p) * ${cellsWidth(fmt(whole ? total : scene.length))})` }}>
+          <Num text={fmt(whole ? starts[si] + t : t)} />
         </span>
-        {viewing ? <span className="val">{scene.length}</span> : <NumField value={scene.length} onCommit={(v) => store.updateScene(si, { length: Math.max(1, Math.min(3600, Math.round(v))) })} />}
+        {whole ? <span className="val">{total}</span> : viewing ? <span className="val">{scene.length}</span> : <NumField value={scene.length} onCommit={(v) => store.updateScene(si, { length: Math.max(1, Math.min(3600, Math.round(v))) })} />}
         <span className="unit">s</span>
       </div>
     </section>

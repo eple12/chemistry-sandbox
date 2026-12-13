@@ -2177,3 +2177,37 @@ html:lang(ko) body {
   justify-content: space-between;
   cursor: pointer;
 }
+
+/* the scene's guide, written by hand */
+.guide-in {
+  width: 100%;
+  resize: none;
+  padding: calc(var(--p) * 2) calc(var(--p) * 3);
+  background: var(--c-panelHi);
+  border: var(--p) solid var(--c-lineSoft);
+  outline: none;
+  font: inherit;
+  color: inherit;
+  line-height: 1.4;
+}
+.guide-in:focus {
+  border-color: var(--c-accent);
+}
+/* played through: the scene playing now */
+.step.now {
+  box-shadow: inset calc(var(--p) * 2) 0 0 var(--c-accent);
+}
+.step .snote {
+  display: block;
+  margin-top: calc(var(--p) * 2);
+  color: var(--c-textDim);
+  white-space: pre-wrap;
+}
+/* where one scene gives way to the next */
+.scrub .sbound {
+  position: absolute;
+  top: calc(var(--p) * 1);
+  bottom: calc(var(--p) * 1);
+  width: var(--p);
+  background: var(--c-accent);
+}

@@ -3,6 +3,8 @@
 A free-form chemistry bench in the browser. You place glassware and devices on an isometric bench, add
 chemicals, and watch them dissolve, react, heat up, boil, give off gas and change colour. An experiment is a
 chain of scenes; each scene is a timeline of steps that can be played, scrubbed and edited.
+Play through runs the whole experiment as one timeline, each step shown as a bubble over the object it
+acts on. Each scene can carry a guide, written in its panel, shown on a card over the bench.
 
 Everything you can do to an experiment in the app can also be done without it, from code or from the
 command line. That is the **headless lab**, written for agents (and people) who want to build, run and read

@@ -1,5 +1,6 @@
 import { did } from '../model/tour';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { describeParts, opTarget } from '../model/describe';
 import { SheetClose } from './Compact';
 import { useSheet } from './layout';
 import { Num } from './Num';
@@ -17,7 +18,7 @@ import { brix, instrumentReading, sampleOf, WAVE_DEFAULT, WAVE_MAX, WAVE_MIN } f
 import { Spectrum } from './Spectrum';
 import { Formula } from './Formula';
 import { clock, IconButton } from './parts';
-import { getLang, josa, t } from '../i18n';
+import { t } from '../i18n';
 
 /** A reagent in step text: the formula from the shelf, the name of the user's own substances. */
 function ReagentName({ id }: { id: string }) {
@@ -369,102 +370,71 @@ function Single({ w, o, exp }: { w: World; o: Obj; exp: Experiment }) {
 
 // ---- the procedure of the scene ----
 
-function describeEn(op: Op, exp: Experiment): ReactNode {
-  const L = (id: number) => labelOf(exp, id);
-  switch (op.type) {
-    case 'place':
-      return `Place ${L(op.obj)}${op.on !== null ? ' on ' + L(op.on) : ''}`;
-    case 'move':
-      return op.on !== null ? `Put ${L(op.obj)} on ${L(op.on)}` : `Move ${L(op.obj)}`;
-    case 'rotate':
-      return `Turn ${L(op.obj)}`;
-    case 'remove':
-      return `Remove ${L(op.obj)}`;
-    case 'set': {
-      const names: Record<string, string> = { heat: placedKind(exp, op.obj) === 'bath' ? 'Bath' : 'Heat', stir: 'Stir', valve: 'Flow', spin: 'Spin', wavelength: 'Wavelength' };
-      const units: Record<string, string> = { heat: ' °C', valve: ' mL/s', spin: ' rpm', wavelength: ' nm' };
-      const v = op.key === 'stir' ? (op.value ? 'on' : 'off') : op.value + (units[op.key] ?? '');
-      return `${names[op.key] ?? op.key} ${v}`;
-    }
-    case 'tare':
-      return placedKind(exp, op.obj) === 'spectro' ? `Blank ${L(op.obj)}` : `Tare ${L(op.obj)}`;
-    case 'add': {
-      const r = REAGENT[op.reagent];
-      return (
-        <>
-          {`Add ${op.amount} ${r?.unit ?? ''} `}
-          <ReagentName id={op.reagent} />
-          {` to ${L(op.obj)}`}
-        </>
-      );
-    }
-    case 'transfer':
-      return `${op.mL < 0 ? 'Pour all' : op.mL + ' mL'} ${L(op.from)} to ${L(op.to)}`;
-    case 'empty':
-      return `Empty ${L(op.obj)}`;
-    case 'link':
-      return `Tube ${L(op.a)} to ${L(op.b)}`;
-    case 'unlink':
-      return 'Remove tube';
-  }
+const describe = (op: Op, exp: Experiment) => (
+  <>
+    {describeParts(op, exp, (id) => <ReagentName id={id} />).map((x, i) => (
+      <Fragment key={i}>{x}</Fragment>
+    ))}
+  </>
+);
+
+const target = opTarget;
+
+/** The scene's guide: what to do in it, shown on the card over the bench. */
+function GuideField({ si, note }: { si: number; note: string }) {
+  const viewing = useStore((s) => !!s.viewer);
+  const [draft, setDraft] = useState(note);
+  useEffect(() => setDraft(note), [note, si]);
+  if (viewing) return null;
+  return (
+    <>
+      <div className="sub">{t('Guide')}</div>
+      <textarea
+        className="guide-in"
+        value={draft}
+        maxLength={600}
+        rows={Math.min(8, Math.max(2, draft.split('\n').length + Math.floor(draft.length / 28)))}
+        placeholder={t('What to do in this scene')}
+        spellCheck={false}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => e.stopPropagation()}
+        onBlur={() => {
+          const n = draft.trim();
+          if (n !== (note ?? '').trim()) store.updateScene(si, { note: n || undefined });
+        }}
+      />
+    </>
+  );
 }
 
-/** The step in Korean: object first, then where it goes, then the action. */
-function describeKo(op: Op, exp: Experiment): ReactNode {
-  const L = (id: number) => labelOf(exp, id);
-  const into = (obj: number, host: number) =>
-    KIND[placedKind(exp, obj)]?.role === 'probe'
-      ? `${josa(L(obj), '을')} ${L(host)}에 꽂기`
-      : `${josa(L(obj), '을')} ${L(host)} 위에 올리기`;
-  switch (op.type) {
-    case 'place':
-      return op.on !== null ? into(op.obj, op.on).replace(/올리기$/, '놓기') : `${L(op.obj)} 놓기`;
-    case 'move':
-      return op.on !== null ? into(op.obj, op.on) : `${L(op.obj)} 옮기기`;
-    case 'rotate':
-      return `${L(op.obj)} 돌리기`;
-    case 'remove':
-      return `${L(op.obj)} 치우기`;
-    case 'set': {
-      if (op.key === 'stir') return op.value ? '교반 켜기' : '교반 끄기';
-      if (op.key === 'heat') return placedKind(exp, op.obj) === 'bath' ? (op.value ? `수조 ${op.value} °C` : '수조 끄기') : `가열 ${op.value} °C`;
-      if (op.key === 'spin') return op.value ? `원심분리 ${op.value} rpm` : '원심분리 멈추기';
-      if (op.key === 'wavelength') return `파장 ${op.value} nm`;
-      if (op.key === 'valve') return `유량 ${op.value} mL/s`;
-      return `${op.key} ${op.value}`;
-    }
-    case 'tare':
-      return placedKind(exp, op.obj) === 'spectro' ? `${L(op.obj)} 바탕 보정` : `${L(op.obj)} 영점 맞추기`;
-    case 'add': {
-      const r = REAGENT[op.reagent];
-      const amount = r?.unit === 'drops' ? `${op.amount}방울` : `${op.amount} ${r?.unit ?? ''}`;
-      return (
-        <>
-          {`${L(op.obj)}에 `}
-          <ReagentName id={op.reagent} />
-          {` ${amount} 넣기`}
-        </>
-      );
-    }
-    case 'transfer':
-      return op.mL < 0 ? `${josa(L(op.from), '을')} ${L(op.to)}에 모두 붓기` : `${L(op.from)}에서 ${josa(L(op.to), '로')} ${op.mL} mL 옮기기`;
-    case 'empty':
-      return `${L(op.obj)} 비우기`;
-    case 'link':
-      return `${L(op.a)}에서 ${josa(L(op.b), '로')} 관 잇기`;
-    case 'unlink':
-      return '관 빼기';
-  }
+/** Played through: the scenes in order, the one playing marked; a click goes to its start. */
+function SceneList({ exp }: { exp: Experiment }) {
+  const si = useStore((s) => s.scene);
+  const starts = store.starts();
+  return (
+    <>
+      {exp.scenes.map((sc, i) => (
+        <div
+          key={sc.id}
+          className={'step' + (i === si ? ' now' : i > si ? ' later' : '')}
+          onClick={() => {
+            store.set({ playing: false });
+            store.seekWhole(starts[i]);
+          }}
+        >
+          <span className="snum">
+            <span>{i + 1}</span>
+            <span className="time">{clock(starts[i])}</span>
+          </span>
+          <span className="what">
+            {sc.name}
+            {i === si && sc.note && <span className="snote">{sc.note}</span>}
+          </span>
+        </div>
+      ))}
+    </>
+  );
 }
-
-const placedKind = (exp: Experiment, obj: number) => {
-  for (const s of exp.scenes) for (const o of s.ops) if (o.type === 'place' && o.obj === obj) return o.kind;
-  return '';
-};
-
-const describe = (op: Op, exp: Experiment) => (getLang() === 'ko' ? describeKo(op, exp) : describeEn(op, exp));
-
-const target = (op: Op): number | null => ('obj' in op ? op.obj : op.type === 'transfer' ? op.to : null);
 
 function Procedure({ w, exp }: { w: World; exp: Experiment }) {
   const si = useStore((s) => s.scene);
@@ -473,6 +443,7 @@ function Procedure({ w, exp }: { w: World; exp: Experiment }) {
   const failed = new Set(w.failed);
   return (
     <>
+      <GuideField si={si} note={scene.note ?? ''} />
       <div className="sub">{t('Steps')}</div>
       {!scene.ops.length && <div className="row dim">{t('Drag apparatus onto the bench')}</div>}
       {scene.ops.map((op, i) => (
@@ -512,6 +483,7 @@ export function Inspector() {
   const w = useWorld();
   const sel = selection.map((id) => w.objs[id]).filter(Boolean);
   const sheet = useSheet();
+  const whole = useStore((s) => s.whole);
   // picking something folds the scene away; it opens again on request
   const [sceneOpen, setSceneOpen] = useState(false);
   const picked = sel.length > 0;
@@ -529,12 +501,14 @@ export function Inspector() {
           <Single w={w} o={sel[0]} exp={exp} />
         ) : sel.length > 1 ? (
           <div className="row">{t('{n} selected', { n: sel.length })}</div>
+        ) : whole ? (
+          <SceneList exp={exp} />
         ) : (
           <Procedure w={w} exp={exp} />
         )}
       </div>
       {/* with something selected, the scene's steps stay below its properties; they fold away */}
-      {sel.length > 0 && (
+      {sel.length > 0 && !whole && (
         <div className={'pane2' + (sceneOpen ? ' open' : '')}>
           <div className="head fold" onClick={() => setSceneOpen(!sceneOpen)}>
             <span>{t('Scene')}</span>
