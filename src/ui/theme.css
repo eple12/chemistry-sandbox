@@ -1878,8 +1878,20 @@ html:lang(ko) body {
   position: relative;
   display: flex;
   align-items: center;
-  width: calc(var(--p) * 130);
-  max-width: 50%;
+  width: calc(var(--p) * 180);
+  max-width: 65%;
+}
+/* narrow screens: the search takes the whole row under the heading */
+[data-layout='narrow'] .mhead:has(.find) {
+  flex-wrap: wrap;
+  height: auto;
+  padding-bottom: calc(var(--p) * 4);
+  row-gap: calc(var(--p) * 4);
+}
+[data-layout='narrow'] .mhead .find {
+  width: 100%;
+  max-width: none;
+  margin-left: 0;
 }
 .find > .icon {
   position: absolute;
@@ -1910,6 +1922,11 @@ html:lang(ko) body {
 }
 .prow .spacer {
   flex: 1;
+}
+/* not enough room: the rank buttons go under the name */
+.prow {
+  flex-wrap: wrap;
+  row-gap: calc(var(--p) * 2);
 }
 .viewing .rank {
   margin-left: calc(var(--p) * 3);
