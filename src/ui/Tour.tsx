@@ -4,7 +4,8 @@ import { useSyncExternalStore } from 'react';
 import { iconUrl } from '../art/icons';
 import { UI } from '../art/palette';
 import { t } from '../i18n';
-import { useStore } from '../model/store';
+import { store, useStore } from '../model/store';
+import type { Task } from '../sim/timeline';
 import { taskDone, useDids } from '../model/tour';
 import { Icon, IconButton } from './parts';
 
@@ -23,6 +24,8 @@ const useFolded = () =>
     () => folded,
   );
 
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+
 export function Tour() {
   const exp = useStore((s) => s.exp);
   const si = useStore((s) => s.scene);
@@ -33,6 +36,21 @@ export function Tour() {
   const tasks = scene?.tasks ?? [];
   if (!scene || (!scene.note && !tasks.length)) return null;
   const done = tasks.map((k) => !viewing && taskDone(exp, si, k));
+  const steps = tasks.map((k, i) => [k, i] as const).filter(([k]) => k.at !== undefined);
+  const tries = tasks.map((k, i) => [k, i] as const).filter(([k]) => k.at === undefined);
+  // the first step not done yet stands out
+  const next = steps.find(([, i]) => !done[i])?.[1];
+  const row = ([k, i]: readonly [Task, number]) => (
+    <div key={i} className={'ttask' + (done[i] ? ' done' : '') + (i === next ? ' next' : '')}>
+      <span className="tbox">{done[i] && <img src={iconUrl('check', UI.accent)} alt="" draggable={false} />}</span>
+      {k.at !== undefined && (
+        <button className="ttime" onClick={() => store.seek(k.at!)}>
+          {clock(k.at)}
+        </button>
+      )}
+      <span>{k.text}</span>
+    </div>
+  );
   const count = tasks.length ? `${done.filter(Boolean).length}/${tasks.length}` : '';
   const all = tasks.length > 0 && done.every(Boolean);
 
@@ -55,15 +73,16 @@ export function Tour() {
       </div>
       <div className="tbody">
         {scene.note && <div className="tnote">{scene.note}</div>}
-        {!viewing && tasks.length > 0 && (
+        {!viewing && steps.length > 0 && (
+          <>
+            <div className="sub">{t('Build it')}</div>
+            {steps.map(row)}
+          </>
+        )}
+        {!viewing && tries.length > 0 && (
           <>
             <div className="sub">{t('Try it')}</div>
-            {tasks.map((k, i) => (
-              <div key={i} className={'ttask' + (done[i] ? ' done' : '')}>
-                <span className="tbox">{done[i] && <img src={iconUrl('check', UI.accent)} alt="" draggable={false} />}</span>
-                <span>{k.text}</span>
-              </div>
-            ))}
+            {tries.map(row)}
           </>
         )}
       </div>

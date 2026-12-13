@@ -361,15 +361,31 @@ export function drawCalorimeter(r: Raster, o: DrawInput, sx: number, sy: number,
 
 // ---- analytical balance draft shield ----
 
+/** A line blended over what is there, each pixel once: a glass edge. */
+function glassLine(r: Raster, a: Pt, c: Pt, color: number, alpha: number) {
+  const n = Math.max(1, Math.round(Math.max(Math.abs(c[0] - a[0]), Math.abs(c[1] - a[1]))));
+  const seen = new Set<number>();
+  for (let i = 0; i <= n; i++) {
+    const X = Math.round(a[0] + ((c[0] - a[0]) * i) / n);
+    const Y = Math.round(a[1] + ((c[1] - a[1]) * i) / n);
+    const k = Y * 100000 + X;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    r.blend(X, Y, color, alpha);
+  }
+}
+
 export function drawShield(r: Raster, o: DrawInput, s: number): () => void {
+  const v = variantOf(o.kind, o.variant);
   const sl = slotOf(o.kind)!;
   const so = rotateOffset(sl.dx, sl.dy, o.rot);
   const cx = (o.x + so.dx) * s;
   const cy = (o.y + so.dy) * s;
   const w = (125 / MM_PER_TILE) * s;
   const d = (125 / MM_PER_TILE) * s;
-  const z0 = Math.round(32 * Z_PER_MM * s);
-  const z1 = z0 + Math.round(150 * Z_PER_MM * s);
+  // standing on the housing's top
+  const z0 = Math.round(v.box!.h * Z_PER_MM * s);
+  const z1 = z0 + Math.round((v.shield ?? 150) * Z_PER_MM * s);
   const x0 = cx - w / 2;
   const y0 = cy - d / 2;
   const P = (x: number, y: number, z: number) => project(x, y, z);
@@ -379,7 +395,7 @@ export function drawShield(r: Raster, o: DrawInput, s: number): () => void {
   r.poly([t[0], t[1], b[1], b[0]], mixHex(GLASS.tint, 0xffffff, 0.3), o.id);
   r.poly([t[0], t[3], b[3], b[0]], mixHex(GLASS.tint, 0xffffff, 0.15), o.id);
   return () => {
-    // front walls and the top: see-through, edged
+    // front walls and the top: see-through
     for (const q of [
       [t[3], t[2], b[2], b[3]],
       [t[1], t[2], b[2], b[1]],
@@ -397,18 +413,19 @@ export function drawShield(r: Raster, o: DrawInput, s: number): () => void {
       }
       for (let Y = Math.floor(ya); Y <= yb; Y++) for (let X = Math.floor(xa); X <= xb; X++) if (inPoly(q, X + 0.5, Y + 0.5)) r.blend(X, Y, GLASS.rim, 0.22);
     }
-    const edge = GLASS.edge;
-    const L = (a: Pt, c: Pt) => r.line(a[0], a[1], c[0], c[1], edge, 1);
+    // a metal frame round the top and down the outer corners; where the front panes meet,
+    // only a faint glass edge, so nothing seems to cut across the pan
+    const frame = rampAt(METAL, 2);
+    const L = (a: Pt, c: Pt) => r.line(a[0], a[1], c[0], c[1], frame, 1);
     L(t[0], t[1]);
     L(t[1], t[2]);
     L(t[2], t[3]);
     L(t[3], t[0]);
     L(t[1], b[1]);
-    L(t[2], b[2]);
     L(t[3], b[3]);
-    // sliding door handle
-    const [hx, hy] = P(x0 + w * 0.5, y0 + d, (z0 + z1) / 2);
-    r.line(hx - 2, hy - 3, hx - 2, hy + 3, rampAt(METAL, 2), 1);
+    glassLine(r, t[2], b[2], GLASS.edge, 0.3);
+    glassLine(r, b[3], b[2], GLASS.edge, 0.3);
+    glassLine(r, b[2], b[1], GLASS.edge, 0.3);
   };
 }
 

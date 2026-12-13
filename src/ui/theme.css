@@ -1500,6 +1500,29 @@ html:lang(ko) body {
 .ttask.done > span:last-child {
   color: var(--c-textDim);
 }
+.ttask.next > span:last-child {
+  color: var(--c-accent);
+}
+/* a step's time: tap it to move the playhead there */
+.ttime {
+  flex-shrink: 0;
+  min-width: calc(var(--p) * 22);
+  padding: 0 calc(var(--p) * 2);
+  border: var(--p) solid var(--c-line);
+  background: var(--c-panel);
+  color: var(--c-text);
+  font: inherit;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.ttime:hover {
+  background: var(--c-panelHi);
+  border-color: var(--c-accent);
+}
+.ttask.done .ttime {
+  color: var(--c-textDim);
+  border-color: var(--c-lineSoft);
+}
 .tbox {
   flex-shrink: 0;
   display: grid;

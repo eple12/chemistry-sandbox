@@ -26,12 +26,29 @@ export type Did = (typeof DIDS)[number];
 
 /**
  * A task is done by a step of its type the user added in its scene (on an object of that kind or role,
- * setting that key, adding a reagent starting with that text), or by something done in the app.
+ * of that variant, into or onto one of kind `to`, setting that key to that value, adding a reagent
+ * starting with that text, that amount), or by something done in the app.
  */
-export type TaskCheck = { op: string; kind?: string; role?: string; key?: string; reagent?: string } | { did: Did };
+export interface OpCheck {
+  op: string;
+  kind?: string;
+  role?: string;
+  variant?: string;
+  /** Kind of where it goes: what a thing is placed or moved onto, added or poured into, piped to. */
+  to?: string;
+  key?: string;
+  /** For set: the value, within 5%. */
+  value?: number;
+  reagent?: string;
+  /** For add and transfer: the amount, within 10%. */
+  amount?: number;
+}
+export type TaskCheck = OpCheck | { did: Did };
 export interface Task {
   text: string;
   check: TaskCheck;
+  /** A step to build at this time in the scene, s; it counts when done within a second or so of it. */
+  at?: number;
 }
 
 export interface Experiment {

@@ -2,7 +2,7 @@
 // something done in the app (play, zoom, undo...), remembered in this browser.
 import { useSyncExternalStore } from 'react';
 import { KIND } from '../apparatus/registry';
-import type { Did, Experiment, Task } from '../sim/timeline';
+import type { Did, Experiment, OpCheck, Task } from '../sim/timeline';
 import type { Op } from '../sim/world';
 
 const KEY = 'chem-sandbox:did';
@@ -53,8 +53,10 @@ export const useDids = () =>
     () => version,
   );
 
-function kindOf(exp: Experiment, obj: number): string | undefined {
-  for (const s of exp.scenes) for (const o of s.ops) if (o.type === 'place' && o.obj === obj) return o.kind;
+/** How an object came onto the bench: its kind and variant. */
+function placed(exp: Experiment, obj: number | null | undefined): { kind: string; variant: string } | undefined {
+  if (obj === null || obj === undefined) return undefined;
+  for (const s of exp.scenes) for (const o of s.ops) if (o.type === 'place' && o.obj === obj) return o;
   return undefined;
 }
 
@@ -72,18 +74,66 @@ function objsOf(op: Op): number[] {
   }
 }
 
+/** Where a step puts something: onto, into or piped to. */
+function destOf(op: Op): number | null | undefined {
+  switch (op.type) {
+    case 'place':
+    case 'move':
+      return op.on;
+    case 'add':
+      return op.obj;
+    case 'transfer':
+      return op.to;
+    case 'link':
+      return op.b;
+    default:
+      return undefined;
+  }
+}
+
+/** What a step with a destination acts on: the thing placed or moved, poured from, piped from. */
+function subjectOf(op: Op): number | undefined {
+  switch (op.type) {
+    case 'transfer':
+      return op.from;
+    case 'link':
+      return op.a;
+    case 'unlink':
+      return undefined;
+    default:
+      return op.obj;
+  }
+}
+
+const near = (v: number, want: number, share: number) => Math.abs(v - want) <= Math.max(Math.abs(want) * share, 1e-6);
+
+function fits(exp: Experiment, op: Op, c: OpCheck): boolean {
+  if (op.type !== c.op) return false;
+  if (c.key && (op.type !== 'set' || op.key !== c.key)) return false;
+  if (c.value !== undefined && (op.type !== 'set' || !near(op.value, c.value, 0.05))) return false;
+  if (c.reagent && (op.type !== 'add' || !op.reagent.startsWith(c.reagent))) return false;
+  if (c.amount !== undefined) {
+    const amt = op.type === 'add' ? op.amount : op.type === 'transfer' ? op.mL : NaN;
+    if (!near(amt, c.amount, 0.1)) return false;
+  }
+  if (c.to && placed(exp, destOf(op))?.kind !== c.to) return false;
+  const ok = (p: { kind: string; variant: string } | undefined) =>
+    !!p && (!c.kind || p.kind === c.kind) && (!c.role || KIND[p.kind]?.role === c.role) && (!c.variant || p.variant === c.variant);
+  if (!c.kind && !c.role && !c.variant) return true;
+  if (op.type === 'place') return ok(op);
+  // with a destination named, the rest describes what goes there
+  if (c.to) return ok(placed(exp, subjectOf(op)));
+  const objs = objsOf(op).map((o) => placed(exp, o));
+  // pouring between containers: both ends are containers (a pipette filling from one is not a pour)
+  return op.type === 'transfer' && c.role === 'container' ? objs.every(ok) : objs.some(ok);
+}
+
+/** How close to its time a step must be done, s. */
+const SLACK = 1.5;
+
 export function taskDone(exp: Experiment, scene: number, task: Task): boolean {
   const c = task.check;
   if ('did' in c) return dids.has(c.did);
   const from = exp.tour ?? 0;
-  return (exp.scenes[scene]?.ops ?? []).some((op) => {
-    if (op.id < from || op.type !== c.op) return false;
-    if (c.key && (op.type !== 'set' || op.key !== c.key)) return false;
-    if (c.reagent && (op.type !== 'add' || !op.reagent.startsWith(c.reagent))) return false;
-    if (!c.kind && !c.role) return true;
-    const kinds = op.type === 'place' ? [op.kind] : objsOf(op).map((o) => kindOf(exp, o));
-    const fits = (k: string | undefined) => !!k && (!c.kind || k === c.kind) && (!c.role || KIND[k]?.role === c.role);
-    // pouring between containers: both ends are containers (a pipette filling from one is not a pour)
-    return op.type === 'transfer' && c.role === 'container' ? kinds.every(fits) : kinds.some(fits);
-  });
+  return (exp.scenes[scene]?.ops ?? []).some((op) => op.id >= from && (task.at === undefined || Math.abs(op.t - task.at) <= SLACK) && fits(exp, op, c));
 }

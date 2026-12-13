@@ -3,7 +3,7 @@
 import { footprint, rotateOffset, slotOf } from '../apparatus/geometry';
 import { isContainer, KIND, KINDS, variantOf, type Kind, type Role } from '../apparatus/registry';
 import { balance, deltaH, kindOf, reactionReady, speciesList, type CustomReaction, type Term } from '../chem/custom';
-import { COMPONENTS, GASES, MOLAR_GAS_ML, PHASES } from '../chem/data';
+import { COMPONENTS, GASES, M_WATER, MOLAR_GAS_ML, PHASES } from '../chem/data';
 import { liquidColor, liquidML, massG, speciate } from '../chem/mixture';
 import { REAGENT, REAGENTS, type Reagent } from '../chem/reagents';
 import {
@@ -93,6 +93,8 @@ export interface Contents {
   spilledML: number;
   /** Liquid colour as #rrggbb. */
   colour: string;
+  /** The water in it, as a volume of pure water. */
+  waterML: number;
   /** Free dissolved species, mol/L, largest first. */
   dissolved: { species: string; name: string; M: number }[];
   /** Solids and pure liquids not dissolved. */
@@ -257,9 +259,9 @@ export class Lab {
     return new Lab(JSON.parse(text));
   }
 
-  /** The built-in tutorial, to read or to build on. */
+  /** The built-in tutorial with its steps done, to read or to build on. */
   static tutorial(): Lab {
-    return new Lab(tutorialExperiment());
+    return new Lab(tutorialExperiment(true));
   }
 
   /** The experiment as the app saves it. Open it with "Open file" in the app. */
@@ -923,6 +925,7 @@ function contentsOf(o: Obj): Contents {
     boiling: m.boiling,
     spilledML: r3(m.spilled),
     colour: hex(col.rgb),
+    waterML: r3((m.water * M_WATER) / 0.997),
     dissolved: sp
       ? Object.entries(sp.c)
           .filter(([k, c]) => c > 1e-7 && k !== 'H2O')
@@ -956,8 +959,10 @@ function readingOf(w: World, o: Obj): ObjectState['reading'] | undefined {
       const v = Math.round(buretteReading(o) * 100) / 100;
       return { value: v, unit: 'mL', text: v.toFixed(2) + ' mL' };
     }
-    case 'syringe':
-      return { value: r3(o.gasML), unit: 'mL', text: o.gasML.toFixed(1) + ' mL' };
+    case 'syringe': {
+      const by = Object.entries(o.gasBy ?? {}).filter(([, v]) => v >= 0.05);
+      return { value: r3(o.gasML), unit: 'mL', text: o.gasML.toFixed(1) + ' mL' + (by.length ? ' (' + by.map(([g, v]) => `${g} ${v.toFixed(1)}`).join(', ') + ')' : '') };
+    }
     case 'condenser':
       return { value: r3(o.flow), unit: 'mL/s', text: o.flow.toFixed(3) + ' mL/s' };
     case 'hotplate': {

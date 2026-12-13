@@ -315,6 +315,13 @@ export function enthalpy(m: Mixture, sp?: Spec | null): number {
   }
   // OH- is water less a proton: its formation from water costs the neutralisation enthalpy
   if (s) H += (s.c['OH-'] ?? 0) * s.V * (DH_OH - DH_WATER);
+  // ethanol gives off its full heat of solution only when dilute; in a strong mixture much less.
+  // Fits the measured heat of mixing with water to within about 1 kJ per mol of ethanol at any ratio.
+  const e = m.aq.EtOH ?? 0;
+  if (e > 0 && PHASES['EtOH(l)'] && COMPONENTS.EtOH) {
+    const x = e / (e + m.water);
+    H += e * (PHASES['EtOH(l)'].dHf - COMPONENTS.EtOH.dHf) * (1 - (1 - x) ** 4.5);
+  }
   return H;
 }
 

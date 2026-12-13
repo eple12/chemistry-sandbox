@@ -145,7 +145,7 @@ Construction and files:
 | --- | --- | --- |
 | `new Lab()` | | A new experiment with one empty 60 s scene. |
 | `new Lab(experiment)`, `Lab.fromJSON(text)` | | Opens an experiment file. Throws if it is not one. |
-| `Lab.tutorial()` | | The built-in tutorial: a scene for each part of the app, 19 in all. |
+| `Lab.tutorial()` | | The built-in tutorial, 19 scenes, with every step it asks for done. In the app its scenes start empty and list the steps to build, each at a time. |
 | `toJSON()` | experiment | The file the app opens. |
 | `title(text)` | this | |
 
@@ -240,7 +240,7 @@ An object in a snapshot:
   "x": 0, "y": 1, "rot": 0, "on": "Burette on stand 1", "settings": {},
   "contents": {
     "volumeML": 48.9, "massG": 49.4, "tempC": 25.08, "pH": 2.592, "boiling": false, "spilledML": 0,
-    "colour": "#cee5f6",
+    "colour": "#cee5f6", "waterML": 48.1,
     "dissolved": [{ "species": "Na+", "name": "Na+", "M": 0.0485 }, ...],
     "undissolved": [{ "phase": "AgCl", "name": "Silver chloride", "formula": "AgCl", "g": 0.143 }],
     "gasReleasedML": { "CO2": 12.4 }
@@ -250,7 +250,7 @@ An object in a snapshot:
 ```
 
 `reading` is what the device shows: grams on a balance, °C, pH or mS/cm on a probe, the burette scale (mL
-from the top mark), collected gas on a syringe, distillate flow on a condenser, plate or water temperature on
+from the top mark), collected gas on a syringe (its text names each gas: `48.0 mL (H2 48.0)`), distillate flow on a condenser, plate or water temperature on
 a heater or bath, rpm on a centrifuge, and A, NTU, degrees or nD on an instrument (`value` is null while there
 is no sample to read).
 

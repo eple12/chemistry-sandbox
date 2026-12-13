@@ -40,6 +40,8 @@ export interface Obj {
   plateT: number;
   /** Gas syringe: collected volume, mL. */
   gasML: number;
+  /** Gas syringe: what it holds, mL by gas (adds up to gasML). */
+  gasBy?: Record<string, number>;
   /** Condenser: distillate coming out, mL/s. */
   flow: number;
 }
@@ -65,7 +67,7 @@ export const emptyWorld = (): World => ({ t: 0, objs: {}, links: {}, gasIn: {}, 
 
 export function cloneWorld(w: World): World {
   const objs: Record<number, Obj> = {};
-  for (const [k, o] of Object.entries(w.objs)) objs[+k] = { ...o, set: { ...o.set }, mix: o.mix ? cloneMixture(o.mix) : null };
+  for (const [k, o] of Object.entries(w.objs)) objs[+k] = { ...o, set: { ...o.set }, mix: o.mix ? cloneMixture(o.mix) : null, ...(o.gasBy ? { gasBy: { ...o.gasBy } } : {}) };
   const gasIn: Record<number, Record<string, number>> = {};
   for (const [k, g] of Object.entries(w.gasIn)) gasIn[+k] = { ...g };
   return { t: w.t, objs, links: { ...w.links }, gasIn, failed: [...w.failed] };
@@ -262,6 +264,7 @@ function applyBody(w: World, op: OpBody): boolean {
       const o = w.objs[op.obj];
       if (o && KIND[o.kind].role === 'syringe') {
         o.gasML = 0;
+        delete o.gasBy;
         return true;
       }
       if (!o?.mix) return false;
@@ -431,7 +434,13 @@ export function stepWorld(w: World, dt = DT, reactions?: readonly CustomReaction
       let n = 0;
       for (const v of Object.values(g)) n += v;
       const cap = variantOf(b.kind, b.variant).nominal ?? 100;
-      b.gasML = Math.min(cap, b.gasML + n * MOLAR_GAS_ML);
+      // once the plunger is out, the rest escapes past it
+      const take = Math.min(n * MOLAR_GAS_ML, Math.max(0, cap - b.gasML));
+      if (take > 0) {
+        b.gasBy ??= {};
+        for (const [k, v] of Object.entries(g)) if (v > 0) b.gasBy[k] = (b.gasBy[k] ?? 0) + (take * v) / n;
+      }
+      b.gasML += take;
     } else if (b.mix) {
       const into = (w.gasIn[b.id] ??= {});
       for (const [k, v] of Object.entries(g)) into[k] = (into[k] ?? 0) + v;

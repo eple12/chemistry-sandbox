@@ -7,7 +7,7 @@ import { KIND, KINDS } from '../apparatus/registry';
 import { atBy, newExperiment, snapT, timeline, type Experiment, type Scene } from '../sim/timeline';
 import { emptyWorld, type OpBody, type World } from '../sim/world';
 import { project } from '../board/iso';
-import { A_PER_MM, heightMM, radiusMM, Z_PER_MM } from '../apparatus/geometry';
+import { A_PER_MM, drawnMM, radiusMM, Z_PER_MM } from '../apparatus/geometry';
 
 export interface Marquee {
   x0: number;
@@ -351,7 +351,7 @@ class Store {
     for (const it of items) {
       const [bx, by] = project(it.x, it.y, 0);
       const r = radiusMM(it.kind, it.variant) * A_PER_MM;
-      const top = by - heightMM(it.kind, it.variant) * Z_PER_MM;
+      const top = by - drawnMM(it.kind, it.variant) * Z_PER_MM;
       x0 = Math.min(x0, bx - r);
       x1 = Math.max(x1, bx + r);
       y0 = Math.min(y0, top - 14); // room for a readout tag

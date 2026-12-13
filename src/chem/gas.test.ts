@@ -14,6 +14,9 @@ describe('gases from cylinders', () => {
     lab.wait(1).add('f', 'gas:H2', 40);
     lab.sceneInfo({ length: 10 });
     expect(syringe(lab)).toBeCloseTo(40, 0);
+    // and says what it holds
+    expect(lab.end().objects.find((o) => o.kind === 'syringe')!.reading!.text).toMatch(/\(H2 40\.\d\)/);
+    expect(lab.read('f').contents!.waterML).toBeCloseTo(50, 0);
     expect(lab.read('f').contents!.volumeML).toBeCloseTo(50, 0);
   });
 

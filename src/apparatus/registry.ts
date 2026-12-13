@@ -45,6 +45,8 @@ export interface Variant {
   lathe?: LatheSpec;
   /** Box devices: width (x), depth (y), height, mm. */
   box?: { w: number; d: number; h: number };
+  /** Balances: a glass draft shield this tall stands on the housing, mm. */
+  shield?: number;
 }
 
 export interface Kind {
@@ -356,7 +358,7 @@ export const KINDS: Kind[] = [
     variants: [
       { id: 'std', label: '0.01 g', box: { w: 120, d: 150, h: 32 } },
       // with a glass draft shield round the pan
-      { id: 'analytical', label: '0.1 mg', box: { w: 140, d: 200, h: 34 } },
+      { id: 'analytical', label: '0.1 mg', box: { w: 140, d: 200, h: 34 }, shield: 150 },
     ],
   },
   {

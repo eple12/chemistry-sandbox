@@ -3,7 +3,7 @@ import { KIND } from '../apparatus/registry';
 import { reactionReady, type CustomReaction, type Term } from '../chem/custom';
 import { REAGENT } from '../chem/reagents';
 import { compId, phaseId, reagentId, substanceOk, type CustomSubstance } from '../chem/substances';
-import { DIDS, type Did, type Experiment, type Scene, type Task } from './timeline';
+import { DIDS, type Did, type Experiment, type OpCheck, type Scene, type Task } from './timeline';
 import type { Op } from './world';
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -22,11 +22,13 @@ function tasksOf(v: unknown): Task[] {
     if (!rec(x) || !str(x.text) || !x.text.trim() || !rec(x.check)) continue;
     const c = x.check;
     const text = x.text.slice(0, 200);
-    if (str(c.did) && (DIDS as readonly string[]).includes(c.did)) out.push({ text, check: { did: c.did as Did } });
+    const at = num(x.at) && (x.at as number) >= 0 ? { at: x.at as number } : {};
+    if (str(c.did) && (DIDS as readonly string[]).includes(c.did)) out.push({ text, check: { did: c.did as Did }, ...at });
     else if (str(c.op) && OP_TYPES.includes(c.op)) {
-      const check: { op: string; kind?: string; role?: string; key?: string; reagent?: string } = { op: c.op };
-      for (const k of ['kind', 'role', 'key', 'reagent'] as const) if (str(c[k])) check[k] = (c[k] as string).slice(0, 40);
-      out.push({ text, check });
+      const check: OpCheck = { op: c.op };
+      for (const k of ['kind', 'role', 'variant', 'to', 'key', 'reagent'] as const) if (str(c[k])) check[k] = (c[k] as string).slice(0, 40);
+      for (const k of ['value', 'amount'] as const) if (num(c[k])) check[k] = c[k] as number;
+      out.push({ text, check, ...at });
     }
   }
   return out;

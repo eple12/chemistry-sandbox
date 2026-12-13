@@ -1,7 +1,7 @@
 // Preview pictures of experiments for the main menu: the bench at one art pixel per UI pixel.
 import { pixelsUrl } from '../art/icons';
 import { Raster } from '../art/raster';
-import { heightMM, Z_PER_MM } from '../apparatus/geometry';
+import { drawnMM, Z_PER_MM } from '../apparatus/geometry';
 import { project } from '../board/iso';
 import { renderBoard } from '../board/render';
 import { baseZ, type World } from '../sim/world';
@@ -39,7 +39,7 @@ export function benchPicture(w: World, base: State, focus?: Set<number>): string
       const [bx, by] = project(o.x, o.y, z);
       x0 = Math.min(x0, bx);
       x1 = Math.max(x1, bx);
-      y0 = Math.min(y0, by - heightMM(o.kind, o.variant) * Z_PER_MM);
+      y0 = Math.min(y0, by - drawnMM(o.kind, o.variant) * Z_PER_MM);
       y1 = Math.max(y1, by + z);
     }
     cx = (x0 + x1) / 2;

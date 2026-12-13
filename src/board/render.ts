@@ -4,7 +4,7 @@ import { ACCENT, BOARD_BG, GLASS, GRID_DOT, HOUSING, PANEL, SHADOW, UI, WARN } f
 import { drawNameTag } from '../art/text';
 import { labelOf } from '../model/labels';
 import { Raster, hull, type Pt } from '../art/raster';
-import { bounds, footprint, heightMM, rotateOffset, slotOf, type Footprint } from '../apparatus/geometry';
+import { bounds, footprint, drawnMM, heightMM, rotateOffset, slotOf, type Footprint } from '../apparatus/geometry';
 import { KIND } from '../apparatus/registry';
 import type { State } from '../model/store';
 import { liquidML } from '../chem/mixture';
@@ -375,26 +375,79 @@ export function renderBoard(r: Raster, s: State, w: World) {
 }
 
 /** A small standalone frame of one apparatus, for the library list. */
-export function renderThumb(kind: string, variant: string, size: number): Raster {
-  const r = new Raster(size, size);
+/** Opaque pixels' bounds in a raster, or null when it is empty. */
+function inkBounds(r: Raster): { x0: number; y0: number; x1: number; y1: number } | null {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (let y = 0; y < r.h; y++)
+    for (let x = 0; x < r.w; x++)
+      if (r.data[y * r.w + x] >>> 24) {
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      }
+  return x0 === Infinity ? null : { x0, y0, x1, y1 };
+}
+
+/** One drawing of the object, on a canvas `room` times the picture's size so nothing is cut. */
+function thumbPass(kind: string, variant: string, size: number, s: number, room: number, cut = 0): Raster {
+  const big = size * room;
+  const r = new Raster(big, big);
   r.data.fill(0);
-  const role = KIND[kind].role;
-  if (role === 'probe') {
-    r.ox = -size / 2;
-    r.oy = -size / 2;
-    drawProbe(r, kind, [0, -size / 2 + 26], [0, size / 2 - 2], 8, 1);
+  r.ox = -big / 2;
+  r.oy = -big / 2;
+  if (KIND[kind].role === 'probe') {
+    // a probe is drawn at one size; a shorter stem makes it fit
+    drawProbe(r, kind, [0, -size / 2 + 26 + cut], [0, size / 2 - 2], 8, 1);
     outlinePass(r, new Map([[1, 0]]), new Map([[1, inkFor(kind)]]));
     return r;
   }
   const f = footprint(kind, variant, 0);
-  const hmm = heightMM(kind, variant);
-  const b0 = boxOf(f, 0, 0, 0, hmm * Z_PER_MM);
-  const s = Math.min(1, (size - 4) / Math.max(b0.x1 - b0.x0, b0.y1 - b0.y0));
-  const b = boxOf({ r: f.r !== undefined ? f.r * s : undefined, w: f.w !== undefined ? f.w * s : undefined, d: f.d !== undefined ? f.d * s : undefined }, 0, 0, 0, hmm * Z_PER_MM * s);
-  r.ox = Math.round((b.x0 + b.x1) / 2 - size / 2);
-  r.oy = Math.round((b.y0 + b.y1) / 2 - size / 2);
+  const b = boxOf({ r: f.r !== undefined ? f.r * s : undefined, w: f.w !== undefined ? f.w * s : undefined, d: f.d !== undefined ? f.d * s : undefined }, 0, 0, 0, drawnMM(kind, variant) * Z_PER_MM * s);
+  r.ox = Math.round((b.x0 + b.x1) / 2 - big / 2);
+  r.oy = Math.round((b.y0 + b.y1) / 2 - big / 2);
   // transparent background: blend glass onto a clear pixel looks like the tint itself
   drawObject(r, { id: 1, kind, variant, x: 0, y: 0, zmm: 0, rot: 0, mix: null, set: {}, plateT: 298, gasML: 0, linkedOut: false, t: 0, scale: s });
   outlinePass(r, new Map([[1, 0]]), new Map([[1, inkFor(kind)]]));
   return r;
+}
+
+/** The apparatus list's picture: the whole object, centred, as large as fits. */
+export function renderThumb(kind: string, variant: string, size: number): Raster {
+  const f = footprint(kind, variant, 0);
+  const b0 = boxOf(f, 0, 0, 0, drawnMM(kind, variant) * Z_PER_MM);
+  let s = Math.min(1, (size - 4) / Math.max(b0.x1 - b0.x0, b0.y1 - b0.y0));
+  let big = thumbPass(kind, variant, size, s, 3);
+  let ink = inkBounds(big);
+  // stands, rods and caps can reach past the box: draw smaller until all of it fits
+  let cut = 0;
+  for (let i = 0; i < 3 && ink; i++) {
+    const span = Math.max(ink.x1 - ink.x0 + 1, ink.y1 - ink.y0 + 1);
+    if (span <= size - 2) break;
+    if (KIND[kind].role === 'probe') {
+      cut += span - (size - 2);
+      big = thumbPass(kind, variant, size, s, 3, cut);
+    }
+    else {
+      s *= (size - 3) / span;
+      big = thumbPass(kind, variant, size, s, 3);
+    }
+    ink = inkBounds(big);
+  }
+  const out = new Raster(size, size);
+  out.data.fill(0);
+  if (!ink) return out;
+  // centred on what was drawn
+  const sx = Math.round((ink.x0 + ink.x1 + 1) / 2 - size / 2);
+  const sy = Math.round((ink.y0 + ink.y1 + 1) / 2 - size / 2);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const X = x + sx;
+      const Y = y + sy;
+      if (X >= 0 && Y >= 0 && X < big.w && Y < big.h) out.data[y * size + x] = big.data[Y * big.w + X];
+    }
+  return out;
 }

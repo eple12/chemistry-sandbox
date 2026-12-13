@@ -10,7 +10,8 @@ import { taskDone } from './tour';
 import { tutorialExperiment } from './tutorial';
 
 describe('tutorial', () => {
-  const e = tutorialExperiment();
+  // as the steps build it
+  const e = tutorialExperiment(true);
   const tl = new Timeline();
   const idx = (name: string) => e.scenes.findIndex((s) => s.name === name);
   const end = (name: string) => tl.at(e, idx(name), e.scenes[idx(name)].length);
@@ -31,18 +32,31 @@ describe('tutorial', () => {
     }
   });
 
-  it('has a guide and things to try in every scene, none done yet', () => {
-    for (let i = 0; i < e.scenes.length; i++) {
-      const s = e.scenes[i];
+  it('starts empty, with a guide and things to do in every scene, none done yet', () => {
+    const blank = tutorialExperiment();
+    expect(checkExperiment(JSON.parse(JSON.stringify(blank)))).toEqual(blank);
+    for (let i = 0; i < blank.scenes.length; i++) {
+      const s = blank.scenes[i];
+      expect(s.ops, s.name).toEqual([]);
       expect(s.note, s.name).toBeTruthy();
       expect(s.tasks?.length, s.name).toBeGreaterThan(0);
-      for (const k of s.tasks!) if ('op' in k.check) expect(taskDone(e, i, k), k.text).toBe(false);
+      for (const k of s.tasks!) if ('op' in k.check) expect(taskDone(blank, i, k), k.text).toBe(false);
     }
+  });
+
+  it('ticks every step when built as written, and only at its time', () => {
+    const mine = { ...e, tour: 0 };
+    for (let i = 0; i < e.scenes.length; i++)
+      for (const k of e.scenes[i].tasks!) if (k.at !== undefined) expect(taskDone(mine, i, k), `${e.scenes[i].name}: ${k.text}`).toBe(true);
+    // the same step done much later does not count
+    const i = idx('Weigh');
+    const late = { ...mine, scenes: mine.scenes.map((s, n) => (n === i ? { ...s, ops: s.ops.map((o) => ({ ...o, t: o.t + 20 })) } : s)) };
+    expect(late.scenes[i].tasks!.filter((k) => k.at !== undefined && taskDone(late, i, k))).toEqual([]);
   });
 
   it('ticks a task off when the user does it', () => {
     const i = idx('Weigh');
-    const mine = { ...e, scenes: e.scenes.map((s, k) => (k === i ? { ...s, ops: [...s.ops, { id: e.tour!, t: 20, type: 'tare' as const, obj: 1 }] } : s)) };
+    const mine = { ...e, scenes: e.scenes.map((s, k) => (k === i ? { ...s, ops: [...s.ops, { id: e.tour!, t: 3, type: 'tare' as const, obj: 1 }] } : s)) };
     const tare = mine.scenes[i].tasks!.find((k) => 'op' in k.check && k.check.op === 'tare')!;
     expect(taskDone(e, i, tare)).toBe(false);
     expect(taskDone(mine, i, tare)).toBe(true);

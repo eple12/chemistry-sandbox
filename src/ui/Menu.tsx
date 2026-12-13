@@ -83,7 +83,8 @@ function TutorialCard() {
     if (pic) return;
     // drawn once, after the menu is up
     const t = setTimeout(() => {
-      const exp = tutorialExperiment();
+      // the scene as the steps build it
+      const exp = tutorialExperiment(true);
       const i = TUTORIAL_PIC;
       tutorialPic = benchPicture(timeline.at(exp, i, exp.scenes[i].length), store.get(), placedIn(exp, i));
       setPic(tutorialPic);

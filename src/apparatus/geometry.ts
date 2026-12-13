@@ -273,6 +273,9 @@ export const CONDENSER = {
 };
 
 /** Height of the top of an object above its base, mm. */
+/** How tall an object looks, mm: its height, and a draft shield on top (for framing pictures). */
+export const drawnMM = (kind: string, variant: string) => heightMM(kind, variant) + (variantOf(kind, variant).shield ?? 0);
+
 export function heightMM(kind: string, variant: string): number {
   const v = variantOf(kind, variant);
   const k = KIND[kind];

@@ -5,7 +5,7 @@ import { useSheet } from './layout';
 import { Num } from './Num';
 import { brimML } from '../apparatus/geometry';
 import { KIND, variantOf } from '../apparatus/registry';
-import { COMPONENTS, GASES, MOLAR_GAS_ML, PHASES } from '../chem/data';
+import { COMPONENTS, GASES, M_WATER, MOLAR_GAS_ML, PHASES } from '../chem/data';
 import { liquidML, massG, speciate, type Mixture } from '../chem/mixture';
 import { REAGENT } from '../chem/reagents';
 import { setValue } from '../model/actions';
@@ -110,6 +110,15 @@ function Contents({ o, mix }: { o: Obj; mix: Mixture }) {
       {mix.boiling && <div className="row warn">{t('Boiling')}</div>}
       {mix.spilled > 0.05 && <div className="row warn">{t('Spilled {v} mL', { v: mix.spilled.toFixed(1) })}</div>}
       {mL > brim * 0.98 && brim > 0 && !mix.spilled && <div className="row warn">{t('Full')}</div>}
+      {mix.water * M_WATER >= 0.005 && (
+        <>
+          <div className="sub">{t('Solvent')}</div>
+          <div className="row">
+            <span className="name">{t('Water')}</span>
+            <Val v={fix((mix.water * M_WATER) / 0.997, mix.water * M_WATER < 10 ? 2 : 1)} unit="mL" />
+          </div>
+        </>
+      )}
       {species.length > 0 && <div className="sub">{t('Dissolved')}</div>}
       {species.map(([k, c]) => {
         const [v, u] = conc(c);
@@ -122,7 +131,7 @@ function Contents({ o, mix }: { o: Obj; mix: Mixture }) {
           </div>
         );
       })}
-      {phases.length > 0 && <div className="sub">{t('Phases')}</div>}
+      {phases.length > 0 && <div className="sub">{t('Undissolved')}</div>}
       {phases.map(([k, p]) => {
         const d = PHASES[k];
         const g = p.n * (d?.M ?? 0);
@@ -293,6 +302,15 @@ function Single({ w, o, exp }: { w: World; o: Obj; exp: Experiment }) {
           <Row label={t('Gas')}>
             <Val v={o.gasML.toFixed(1)} unit="mL" />
           </Row>
+          {Object.entries(o.gasBy ?? {})
+            .filter(([, v]) => v >= 0.05)
+            .sort((a, b) => b[1] - a[1])
+            .map(([g, v]) => (
+              <div className="row" key={g}>
+                <span className="name">{GASES[g]?.name ? <span>{GASES[g].name}</span> : <Formula text={g} />}</span>
+                <Val v={v.toFixed(1)} unit="mL" />
+              </div>
+            ))}
           <button className="tbtn" onClick={() => store.record([{ type: 'empty', obj: o.id }])}>
             {t('Reset')}
           </button>
