@@ -4,11 +4,11 @@ rules_version = '2';
 // shares/{id}       public share links: anyone with the id can open one (no listing),
 //                   only the signed-in owner can make, change or take one down.
 // people/{uid}      who has signed in (name), so ranks can be given; each writes their own,
-//                   only ADMIN and the CREATER can list them.
-// ranks/{uid}       ADMIN or VERIFIED. Anyone can read them (badges). The CREATER and ADMINs give
-//                   and take them. The CREATER is this one account and is not stored here.
-// gallery/{id}      public experiments: anyone can see them. VERIFIED, ADMIN and the CREATER post;
-//                   a poster can take down their own, ADMIN and the CREATER can take down any.
+//                   only ADMIN and the CREATOR can list them.
+// ranks/{uid}       ADMIN or VERIFIED. Anyone can read them (badges). The CREATOR and ADMINs give
+//                   and take them. The CREATOR is this one account and is not stored here.
+// gallery/{id}      public experiments: anyone can see them. VERIFIED, ADMIN and the CREATOR post;
+//                   a poster can take down their own, ADMIN and the CREATOR can take down any.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }

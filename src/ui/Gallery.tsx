@@ -1,6 +1,7 @@
-// The public gallery, the badges of ranks, and the screen where ADMIN and the CREATER give ranks.
+// The public gallery, the badges of ranks, and the screen where ADMIN and the CREATOR give ranks.
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { iconUrl } from '../art/icons';
+import { ICONS, iconUrl, type IconName } from '../art/icons';
+import type { Hex } from '../art/color';
 import { t as tr } from '../i18n';
 import { store } from '../model/store';
 import { useCloud, type Rank } from '../cloud/cloud';
@@ -25,15 +26,24 @@ import {
 import { Icon, IconButton } from './parts';
 import { scenes, when } from './when';
 
-const LABEL: Record<Rank, string> = { creator: 'CREATER', admin: 'ADMIN', verified: 'VERIFIED' };
-const CROWN = 0xf6c945;
+const LABEL: Record<Rank, string> = { creator: 'CREATOR', admin: 'ADMIN', verified: 'VERIFIED' };
+/** Each rank's mark: a yellow crown, a white shield, a white check. */
+const MARK: Record<Rank, [IconName, Hex]> = { creator: ['crown', 0xf6c945], admin: ['shield', 0xffffff], verified: ['check', 0xffffff] };
 
-/** A small coloured plate with the rank in white; the CREATER's carries a little crown. */
+/** A small coloured plate with the rank's mark and name in white. */
 export function RankBadge({ rank }: { rank: Rank | null }) {
   if (!rank) return null;
+  const [icon, hex] = MARK[rank];
+  const rows = ICONS[icon];
   return (
     <span className={'rank ' + rank}>
-      {rank === 'creator' && <img className="crown" src={iconUrl('crown', CROWN)} alt="" draggable={false} />}
+      <img
+        className="rmark"
+        src={iconUrl(icon, hex)}
+        alt=""
+        draggable={false}
+        style={{ width: `calc(var(--p) * ${rows[0].length})`, height: `calc(var(--p) * ${rows.length})` }}
+      />
       {LABEL[rank]}
     </span>
   );
@@ -225,7 +235,7 @@ function PersonRow({ p, me, onChange }: { p: Person; me: string; onChange: (r: P
   );
 }
 
-/** Everyone who has signed in, with the ranks ADMIN and the CREATER can give and take. */
+/** Everyone who has signed in, with the ranks ADMIN and the CREATOR can give and take. */
 export function MembersView() {
   const cloud = useCloud();
   const [people, setPeople] = useState<Person[] | null>(null);

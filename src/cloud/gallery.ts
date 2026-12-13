@@ -1,5 +1,5 @@
 // The public gallery (gallery/{id}) and the ranks that decide who may post in it (ranks/{uid}).
-// Anyone can look; VERIFIED, ADMIN and the CREATER post; ADMIN and the CREATER take anything down
+// Anyone can look; VERIFIED, ADMIN and the CREATOR post; ADMIN and the CREATOR take anything down
 // and give or take ranks. firestore.rules holds the same rules: these checks only shape the screens.
 import { library } from '../model/library';
 import { checkExperiment } from '../sim/validate';
@@ -28,7 +28,7 @@ export interface Person {
 const isAdmin = (r: Rank | null) => r === 'creator' || r === 'admin';
 export const canPost = () => !!cloudState().user && cloudState().rank !== null;
 export const canManage = () => isAdmin(cloudState().rank);
-/** A post may come down by its poster, or by ADMIN and the CREATER. */
+/** A post may come down by its poster, or by ADMIN and the CREATOR. */
 export const canTakeDown = (p: Post) => !!cloudState().user && (p.owner === cloudState().user!.uid || canManage());
 
 /** One post per experiment per account: posting again brings it up to date. */
@@ -144,7 +144,7 @@ export async function openPost(id: string): Promise<{ exp: Experiment; by: strin
   }
 }
 
-// ---- giving ranks: ADMIN and the CREATER ----
+// ---- giving ranks: ADMIN and the CREATOR ----
 
 export async function listPeople(): Promise<Person[]> {
   const { fs, db } = await firebase();
@@ -154,7 +154,7 @@ export async function listPeople(): Promise<Person[]> {
   return out.sort((a, b) => (a.rank ? order[a.rank] : 3) - (b.rank ? order[b.rank] : 3) || a.name.localeCompare(b.name));
 }
 
-/** Give a rank, or take it away (null). The CREATER keeps theirs. */
+/** Give a rank, or take it away (null). The CREATOR keeps theirs. */
 export async function setRank(p: Person, rank: 'admin' | 'verified' | null): Promise<boolean> {
   const me = cloudState().user;
   if (!me || !canManage() || p.uid === CREATOR_UID) return false;

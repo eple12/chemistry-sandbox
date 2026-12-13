@@ -62,8 +62,10 @@ export const ICONS = {
     '............',
     '............',
   ],
-  /** Small, for the CREATER badge. */
+  /** Small marks for rank badges. */
   crown: ['#..#..#', '##.#.##', '#######', '#######'],
+  shield: ['#####', '##.##', '#...#', '##.##', '.###.', '..#..'],
+  check: ['.....#', '....##', '#..##.', '####..', '.##...'],
   undo: UNDO,
   redo: mirror(UNDO),
   rotate: [

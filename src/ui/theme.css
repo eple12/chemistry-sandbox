@@ -1836,13 +1836,14 @@ html:lang(ko) body {
 .rank {
   display: inline-flex;
   align-items: center;
-  gap: calc(var(--p) * 1);
+  gap: calc(var(--p) * 2);
   flex: none;
-  height: calc(var(--p) * 9);
+  /* 2 px of plate above and below the 7 px capitals */
+  height: calc(var(--p) * 11);
   padding: 0 calc(var(--p) * 2);
   font-family: Galmuri7, Galmuri9, monospace;
   font-size: calc(var(--p) * 8);
-  line-height: 1;
+  line-height: calc(var(--p) * 8);
   color: #fff;
   white-space: nowrap;
   vertical-align: middle;
@@ -1856,9 +1857,7 @@ html:lang(ko) body {
 .rank.verified {
   background: #2f5fc4;
 }
-.rank .crown {
-  width: calc(var(--p) * 7);
-  height: calc(var(--p) * 4);
+.rank .rmark {
   image-rendering: pixelated;
 }
 .account .who .rank {

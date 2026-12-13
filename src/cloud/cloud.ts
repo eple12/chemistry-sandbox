@@ -12,7 +12,7 @@ export interface CloudUser {
   name: string;
 }
 
-/** What an account may do in the gallery. The CREATER is one account; the others are given. */
+/** What an account may do in the gallery. The CREATOR is one account; the others are given. */
 export type Rank = 'creator' | 'admin' | 'verified';
 
 export interface CloudState {
