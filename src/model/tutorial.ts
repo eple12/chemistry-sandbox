@@ -71,6 +71,7 @@ export function tutorialExperiment(solved = false): Experiment {
   const L_LIME = 12;
   const L_DISTIL = 17;
   const L_SYR = 48;
+  const SHUT = 49;
 
   const scenes: Scene[] = [
     scene(
@@ -403,7 +404,7 @@ export function tutorialExperiment(solved = false): Experiment {
     scene(
       'Catch a gas',
       150,
-      'Select a vessel, press Connect tube, then pick where the gas should go. Carbon dioxide from the marble turns the limewater milky; hydrogen from magnesium fills the gas syringe. Gases under Chemicals bubble in straight from a cylinder.',
+      'Select a vessel, press Connect tube, then pick where the gas should go; the tube leaves through a stopper. Carbon dioxide from the marble turns the limewater milky; hydrogen from magnesium fills the gas syringe. A vessel set to Stopper Closed keeps its gas: the Pressure rises, and past the Pressure limit the stopper flies out. Gases under Chemicals bubble in straight from a cylinder.',
       [
         step(0, 'Put a 250 mL Erlenmeyer flask on the bench', { op: 'place', kind: 'erlenmeyer' }),
         step(0, 'Put a 50 mL test tube beside it', { op: 'place', kind: 'testtube' }),
@@ -416,8 +417,14 @@ export function tutorialExperiment(solved = false): Experiment {
         step(7, 'Connect a tube from that flask to the syringe', { op: 'link', to: 'syringe' }),
         step(8, 'Add 20 mL 1 M hydrochloric acid to it', { op: 'add', kind: 'erlenmeyer', reagent: 'HCl-1', amount: 20 }),
         step(9, 'Add 0.05 g magnesium', { op: 'add', reagent: 's:Mg', amount: 0.05 }),
+        step(10, 'Put one more 100 mL Erlenmeyer flask on the bench', { op: 'place', kind: 'erlenmeyer' }),
+        step(11, 'Add 20 mL 1 M hydrochloric acid to it', { op: 'add', kind: 'erlenmeyer', reagent: 'HCl-1', amount: 20 }),
+        step(12, 'Add 0.05 g magnesium', { op: 'add', reagent: 's:Mg', amount: 0.05 }),
+        step(12, 'Close it: Stopper Closed', { op: 'set', kind: 'erlenmeyer', key: 'stopper', value: 1 }),
       ],
       [
+        task('Set its Pressure limit to 1.5 atm', { op: 'set', key: 'popAtm', value: 1.5 }),
+        task('Open a stopper', { op: 'set', key: 'stopper', value: 0 }),
         task('Remove a tube', { op: 'unlink' }),
         task('Reset the gas syringe', { op: 'empty', kind: 'syringe' }),
         task('Bubble a gas from the Gases list into a vessel', { op: 'add', reagent: 'gas:' }),
@@ -434,6 +441,10 @@ export function tutorialExperiment(solved = false): Experiment {
         at(7, { type: 'link', link: L_SYR, a: GEN2, b: SYR }),
         at(8, { type: 'add', obj: GEN2, reagent: 'HCl-1', amount: 20 }),
         at(9, { type: 'add', obj: GEN2, reagent: 's:Mg', amount: 0.05 }),
+        at(10, { type: 'place', obj: SHUT, kind: 'erlenmeyer', variant: '100', x: 29, y: 72, rot: 0, on: null }),
+        at(11, { type: 'add', obj: SHUT, reagent: 'HCl-1', amount: 20 }),
+        at(12, { type: 'add', obj: SHUT, reagent: 's:Mg', amount: 0.05 }),
+        at(12, { type: 'set', obj: SHUT, key: 'stopper', value: 1 }),
       ],
     ),
     scene(

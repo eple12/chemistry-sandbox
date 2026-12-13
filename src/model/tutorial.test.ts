@@ -5,7 +5,7 @@ import { liquidML, speciate } from '../chem/mixture';
 import { instrumentReading } from '../sim/instruments';
 import { Timeline } from '../sim/timeline';
 import { checkExperiment } from '../sim/validate';
-import { probeReading, type World } from '../sim/world';
+import { pressureAtm, probeReading, type World } from '../sim/world';
 import { taskDone } from './tour';
 import { tutorialExperiment } from './tutorial';
 
@@ -120,6 +120,9 @@ describe('tutorial', () => {
     const gas = end('Catch a gas');
     expect(solid(gas, 11, 'CaCO3')).toBeGreaterThan(1e-4);
     expect(gas.objs[47].gasML).toBeGreaterThan(20);
+    // the stoppered flask keeps its hydrogen, under pressure
+    expect((gas.objs[49].head?.H2 ?? 0) * 24465).toBeGreaterThan(40);
+    expect(pressureAtm(gas, gas.objs[49])).toBeGreaterThan(1.3);
     // distillate richer in ethanol than the pot
     const dist = end('Distil');
     const r = dist.objs[16].mix!;

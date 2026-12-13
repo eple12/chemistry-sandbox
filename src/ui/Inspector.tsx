@@ -13,7 +13,20 @@ import { setValue } from '../model/actions';
 import { labelOf, sizeOf } from '../model/labels';
 import { store, useStore, useWorld } from '../model/store';
 import type { Experiment } from '../sim/timeline';
-import { balanceText, buretteReading, POP_ATM, pressureAtm, probeReading, sealed, type Obj, type Op, type World } from '../sim/world';
+import {
+  balanceText,
+  buretteReading,
+  holds,
+  popAtm,
+  POP_RANGE,
+  pressureAtm,
+  probeReading,
+  sealed,
+  tubeOut,
+  type Obj,
+  type Op,
+  type World,
+} from '../sim/world';
 import { brix, instrumentReading, sampleOf, WAVE_DEFAULT, WAVE_MAX, WAVE_MIN } from '../sim/instruments';
 import { Spectrum } from './Spectrum';
 import { Formula } from './Formula';
@@ -46,7 +59,17 @@ export function SignButton({ draft, setDraft, onFlip }: { draft: string; setDraf
   );
 }
 
-export function NumField({ value, onCommit, wide, signed }: { value: number; onCommit: (v: number) => void; wide?: boolean; signed?: boolean }) {
+export function NumField({
+  value,
+  onCommit,
+  wide,
+  signed,
+}: {
+  value: number;
+  onCommit: (v: number) => void;
+  wide?: boolean;
+  signed?: boolean;
+}) {
   const [draft, setDraft] = useState(String(value));
   useEffect(() => setDraft(String(value)), [value]);
   const commit = () => {
@@ -113,29 +136,51 @@ function conc(c: number): [string, string] {
 const fix = (v: number, d: number) => (Math.abs(v) < 0.5 * 10 ** -d ? (0).toFixed(d) : v.toFixed(d));
 
 /** Open or stoppered: two chips, the one in force lit. Read only when viewing. */
-function StopperRow({ o }: { o: Obj }) {
+function StopperRow({ w, o }: { w: World; o: Obj }) {
   const viewing = useStore((s) => !!s.viewer);
   const closed = sealed(o);
   const pick = (on: boolean) => on !== closed && setValue(o.id, 'stopper', on ? 1 : 0);
+  // a tube leading out goes through a stopper of its own
+  if (tubeOut(w, o))
+    return (
+      <Row label={t('Stopper')}>
+        <span className="val wide">{t('Tube stopper')}</span>
+      </Row>
+    );
   return (
-    <Row label={t('Stopper')}>
-      {viewing ? (
-        <span className="val wide">{t(closed ? 'Closed' : 'Open')}</span>
-      ) : (
-        <span className="pair">
-          <button className={'chip' + (!closed ? ' on' : '')} onClick={() => pick(false)}>
-            {t('Open')}
-          </button>
-          <button className={'chip' + (closed ? ' on' : '')} onClick={() => pick(true)}>
-            {t('Closed')}
-          </button>
-        </span>
+    <>
+      <Row label={t('Stopper')}>
+        {viewing ? (
+          <span className="val wide">{t(closed ? 'Closed' : 'Open')}</span>
+        ) : (
+          <span className="pair">
+            <button className={'chip' + (!closed ? ' on' : '')} onClick={() => pick(false)}>
+              {t('Open')}
+            </button>
+            <button className={'chip' + (closed ? ' on' : '')} onClick={() => pick(true)}>
+              {t('Closed')}
+            </button>
+          </span>
+        )}
+      </Row>
+      {closed && (
+        <Row label={t('Pressure limit')}>
+          {viewing ? (
+            <span className="val">{popAtm(o)}</span>
+          ) : (
+            <NumField
+              value={popAtm(o)}
+              onCommit={(x) => setValue(o.id, 'popAtm', Math.round(Math.max(POP_RANGE[0], Math.min(POP_RANGE[1], x)) * 10) / 10)}
+            />
+          )}
+          <span className="unit">atm</span>
+        </Row>
       )}
-    </Row>
+    </>
   );
 }
 
-function Contents({ o, mix }: { o: Obj; mix: Mixture }) {
+function Contents({ w, o, mix }: { w: World; o: Obj; mix: Mixture }) {
   const mL = liquidML(mix);
   const sp = mL > 0.05 ? speciate(mix) : null;
   const species = sp
@@ -164,12 +209,12 @@ function Contents({ o, mix }: { o: Obj; mix: Mixture }) {
           <Val v={Math.max(-1, Math.min(15, sp.pH)).toFixed(2)} />
         </Row>
       )}
-      {sealed(o) && (
+      {holds(w, o) && (
         <Row label={t('Pressure')}>
-          <Val v={pressureAtm(o).toFixed(2)} unit="atm" />
+          <Val v={pressureAtm(w, o).toFixed(2)} unit="atm" />
         </Row>
       )}
-      {sealed(o) && pressureAtm(o) > POP_ATM * 0.8 && <div className="row warn">{t('Stopper about to blow out')}</div>}
+      {holds(w, o) && pressureAtm(w, o) > popAtm(o) * 0.9 && <div className="row warn">{t('Stopper about to blow out')}</div>}
       {o.popped !== undefined && !sealed(o) && <div className="row warn">{t('Stopper blown out at {t}', { t: clock(o.popped) })}</div>}
       {mix.boiling && <div className="row warn">{t('Boiling')}</div>}
       {mix.spilled > 0.05 && <div className="row warn">{t('Spilled {v} mL', { v: mix.spilled.toFixed(1) })}</div>}
@@ -189,7 +234,11 @@ function Contents({ o, mix }: { o: Obj; mix: Mixture }) {
         return (
           <div className="row" key={k}>
             <span className="name">
-              {COMPONENTS[k]?.label ? <span>{PHASES[k + ':p']?.name ?? GASES[k]?.name ?? COMPONENTS[k].label}</span> : <Formula text={t(k)} />}
+              {COMPONENTS[k]?.label ? (
+                <span>{PHASES[k + ':p']?.name ?? GASES[k]?.name ?? COMPONENTS[k].label}</span>
+              ) : (
+                <Formula text={t(k)} />
+              )}
             </span>
             <Val v={v} unit={u} />
           </div>
@@ -201,9 +250,7 @@ function Contents({ o, mix }: { o: Obj; mix: Mixture }) {
         const g = p.n * (d?.M ?? 0);
         return (
           <div className="row" key={k}>
-            <span className="name">
-              {k.startsWith('my:') && d ? <span>{d.name}</span> : <Formula text={d?.formula ?? k} />}
-            </span>
+            <span className="name">{k.startsWith('my:') && d ? <span>{d.name}</span> : <Formula text={d?.formula ?? k} />}</span>
             <Val v={g < 0.01 ? (g * 1000).toFixed(1) : g.toFixed(2)} unit={g < 0.01 ? 'mg' : 'g'} />
           </div>
         );
@@ -244,7 +291,10 @@ function Tubes({ w, o, exp }: { w: World; o: Obj; exp: Experiment }) {
         </div>
       ))}
       {canStart && (
-        <button className={'tbtn' + (linkFrom === o.id ? ' on' : '')} onClick={() => store.set({ linkFrom: linkFrom === o.id ? null : o.id })}>
+        <button
+          className={'tbtn' + (linkFrom === o.id ? ' on' : '')}
+          onClick={() => store.set({ linkFrom: linkFrom === o.id ? null : o.id })}
+        >
           {linkFrom === o.id ? t('Pick a vessel') : t('Connect tube')}
         </button>
       )}
@@ -259,12 +309,19 @@ function Instrument({ w, o }: { w: World; o: Obj }) {
     <>
       {o.kind === 'spectro' && (
         <Row label={t('Wavelength')}>
-          <NumField value={o.set.wavelength ?? WAVE_DEFAULT} onCommit={(x) => setValue(o.id, 'wavelength', Math.round(Math.max(WAVE_MIN, Math.min(WAVE_MAX, x))))} />
+          <NumField
+            value={o.set.wavelength ?? WAVE_DEFAULT}
+            onCommit={(x) => setValue(o.id, 'wavelength', Math.round(Math.max(WAVE_MIN, Math.min(WAVE_MAX, x))))}
+          />
           <span className="unit">nm</span>
         </Row>
       )}
       <Row label={t('Reading')}>
-        {o.kind === 'spectro' && rd?.value != null ? <Val v={rd.value.toFixed(3)} unit="A" /> : <span className="val wide">{rd ? t(rd.text) : '--'}</span>}
+        {o.kind === 'spectro' && rd?.value != null ? (
+          <Val v={rd.value.toFixed(3)} unit="A" />
+        ) : (
+          <span className="val wide">{rd ? t(rd.text) : '--'}</span>
+        )}
       </Row>
       {o.kind === 'refractometer' && rd?.value != null && (
         <Row label="Brix">
@@ -278,7 +335,9 @@ function Instrument({ w, o }: { w: World; o: Obj }) {
               <Val v={(100 * 10 ** -rd.value).toFixed(1)} unit="%" />
             </Row>
           )}
-          {sample && liquidML(sample.mix) >= 0.5 && <Spectrum mix={sample.mix} path={sample.pathCm} blank={o.set.tare ?? 0} nm={o.set.wavelength ?? WAVE_DEFAULT} />}
+          {sample && liquidML(sample.mix) >= 0.5 && (
+            <Spectrum mix={sample.mix} path={sample.pathCm} blank={o.set.tare ?? 0} nm={o.set.wavelength ?? WAVE_DEFAULT} />
+          )}
           <button className="tbtn" onClick={() => store.record([{ type: 'tare', obj: o.id }])}>
             {t('Blank')}
           </button>
@@ -314,7 +373,7 @@ function Single({ w, o, exp }: { w: World; o: Obj; exp: Experiment }) {
           <Val v={String(v.glass)} unit="g" />
         </Row>
       ) : null}
-      {k.stoppable && <StopperRow o={o} />}
+      {k.stoppable && <StopperRow w={w} o={o} />}
       {k.role === 'balance' && (
         <>
           <Row label={t('Reading')}>
@@ -351,7 +410,10 @@ function Single({ w, o, exp }: { w: World; o: Obj; exp: Experiment }) {
       {k.role === 'hotplate' && o.kind !== 'bath' && o.kind !== 'icebath' && (
         <>
           <Row label={t('Heat')}>
-            <NumField value={o.set.heat ?? 0} onCommit={(x) => setValue(o.id, 'heat', Math.max(0, Math.min(o.kind === 'mantle' ? 450 : 350, x)))} />
+            <NumField
+              value={o.set.heat ?? 0}
+              onCommit={(x) => setValue(o.id, 'heat', Math.max(0, Math.min(o.kind === 'mantle' ? 450 : 350, x)))}
+            />
             <span className="unit">°C</span>
           </Row>
           {o.kind === 'hotplate' && (
@@ -401,7 +463,7 @@ function Single({ w, o, exp }: { w: World; o: Obj; exp: Experiment }) {
           <span className="val wide">{host ? probeReading(w, o) : '--'}</span>
         </Row>
       )}
-      {o.mix && <Contents o={o} mix={o.mix} />}
+      {o.mix && <Contents w={w} o={o} mix={o.mix} />}
       {o.mix && liquidML(o.mix) + Object.keys(o.mix.phases).length > 0 && (
         <button className="tbtn" onClick={() => store.record([{ type: 'empty', obj: o.id }])}>
           {t('Empty')}
@@ -526,7 +588,9 @@ function Procedure({ w, exp }: { w: World; exp: Experiment }) {
     <>
       <GuideField si={si} note={scene.note ?? ''} />
       <div className="sub">{t('Steps')}</div>
-      {!scene.ops.length && <div className="row dim">{t(coarse() ? 'Tap apparatus on the shelf, then the bench' : 'Drag apparatus onto the bench')}</div>}
+      {!scene.ops.length && (
+        <div className="row dim">{t(coarse() ? 'Tap apparatus on the shelf, then the bench' : 'Drag apparatus onto the bench')}</div>
+      )}
       {scene.ops.map((op, i) => (
         <div
           key={op.id}
@@ -597,9 +661,15 @@ export function Inspector() {
             {/* folded, it still says which scene and how much is in it */}
             <span className="ftitle">
               <span className="fit">{exp.scenes[scene].name}</span>
-              <span className="dim">{t(exp.scenes[scene].ops.length === 1 ? '{n} step' : '{n} steps', { n: exp.scenes[scene].ops.length })}</span>
+              <span className="dim">
+                {t(exp.scenes[scene].ops.length === 1 ? '{n} step' : '{n} steps', { n: exp.scenes[scene].ops.length })}
+              </span>
             </span>
-            <IconButton icon={sceneOpen ? 'minus' : 'plus'} tip={sceneOpen ? t('Fold') : t('Show')} onClick={() => setSceneOpen(!sceneOpen)} />
+            <IconButton
+              icon={sceneOpen ? 'minus' : 'plus'}
+              tip={sceneOpen ? t('Fold') : t('Show')}
+              onClick={() => setSceneOpen(!sceneOpen)}
+            />
           </div>
           {sceneOpen && (
             <div className="body list">

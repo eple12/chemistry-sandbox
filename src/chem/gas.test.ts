@@ -148,4 +148,64 @@ describe('stoppered vessels', () => {
     expect(g.gasInsideML).toBeUndefined();
     expect(lab.read('gas', { t: 20 }).settings.stopper).toBe(0);
   });
+
+  it('let limewater take up the carbon dioxide held over it', () => {
+    const lab = new Lab();
+    lab.place('hotplate', { as: 'hp' });
+    lab.place('erlenmeyer', { variant: 250, on: 'hp', as: 'f' });
+    lab.add('f', 'limewater', 50).stopper('f');
+    // stirred: it crosses the surface far faster than from a still liquid
+    lab.stir('hp');
+    lab.sceneInfo({ length: 3600 });
+    // carbon dioxide held in a second, empty flask, then let into the first through a tube
+    lab.place('erlenmeyer', { variant: 250, as: 'src' });
+    lab.stopper('src');
+    lab.at(1).add('src', 'gas:CO2', 15);
+    const early = lab.read('src', { t: 5 }).contents!.gasInsideML!.CO2;
+    expect(early).toBeCloseTo(15, 0);
+    lab.at(6).tube('src', 'f');
+    const late = lab.read('f', { t: 3600 }).contents!;
+    expect(late.undissolved.some((p) => p.phase === 'CaCO3')).toBe(true);
+    expect(late.gasInsideML?.CO2 ?? 0).toBeLessThan(1);
+  });
+
+  it('balance a soluble gas between the liquid and the gas over it', () => {
+    const lab = new Lab();
+    lab.place('hotplate', { as: 'hp' });
+    lab.place('erlenmeyer', { variant: 250, on: 'hp', as: 'f' });
+    lab.add('f', 'water', 100).stopper('f');
+    lab.stir('hp');
+    lab.wait(1).add('f', 'gas:CO2', 100);
+    lab.sceneInfo({ length: 1200 });
+    const c = lab.read('f', { t: 1200 }).contents!;
+    const pCO2 = c.gasInsideML!.CO2 / 1000 / 24.465 * 0.082057 * 298.15 / ((250 * 1.1 - 100) / 1000);
+    const h2co3 = c.dissolved.find((d) => d.species === 'H2CO3')!.M;
+    // Henry's law, within the slack of the head space estimate
+    expect(h2co3 / pCO2).toBeGreaterThan(0.034 * 0.8);
+    expect(h2co3 / pCO2).toBeLessThan(0.034 * 1.25);
+    // ammonia: nearly all of it goes into the water
+    const nh = new Lab();
+    nh.place('erlenmeyer', { variant: 250, as: 'f' });
+    nh.add('f', 'water', 100).stopper('f');
+    nh.wait(1).add('f', 'Ammonia gas', 100);
+    nh.sceneInfo({ length: 3600 });
+    expect(nh.read('f', { t: 3600 }).contents!.gasInsideML?.NH3 ?? 0).toBeLessThan(0.5);
+  });
+
+  it('do not boil when shut: the pressure climbs to the limit set and the stopper flies', () => {
+    const run = (maxAtm?: number) => {
+      const lab = new Lab();
+      lab.place('hotplate', { as: 'hp' });
+      lab.place('erlenmeyer', { variant: 100, on: 'hp', as: 'f' });
+      lab.add('f', 'water', 30).stopper('f', true, maxAtm === undefined ? {} : { maxAtm });
+      lab.heat('hp', 300);
+      lab.sceneInfo({ length: 900 });
+      return lab.read('f', { t: 900 }).contents!;
+    };
+    const weak = run(1.5);
+    const strong = run(4);
+    expect(weak.stopperPoppedAt).toBeGreaterThan(0);
+    expect(strong.stopperPoppedAt ?? 9999).toBeGreaterThan(weak.stopperPoppedAt!);
+    expect(() => new Lab().place('beaker', { as: 'b' }) && new Lab().stopper('x', true, { maxAtm: 50 })).toThrow();
+  });
 });

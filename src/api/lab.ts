@@ -30,9 +30,10 @@ import {
   benchFree,
   buretteReading,
   DT,
+  holds as shut,
+  POP_RANGE,
   pressureAtm,
   probeReading,
-  sealed,
   type Obj,
   type OpBody,
   type Rot,
@@ -477,10 +478,15 @@ export class Lab {
   }
 
   /** Close a vessel with a rubber stopper, or open it. Closed, the gas it gives off stays in it (or goes
-   *  on through a tube leading out); too much pressure blows the stopper out. */
-  stopper(ref: Ref, on = true): this {
+   *  on through a tube leading out); past maxAtm (2.5 unless given) the stopper is blown out. */
+  stopper(ref: Ref, on = true, opts: { maxAtm?: number } = {}): this {
     const ob = this.objAt(this.world(), ref);
     if (!KIND[ob.kind].stoppable) throw new LabError(`${this.nameOf(ob.id)} takes no stopper.`, 'Beakers, flasks, test tubes and cylinders do.');
+    if (opts.maxAtm !== undefined) {
+      const [lo, hi] = POP_RANGE;
+      if (!(opts.maxAtm >= lo && opts.maxAtm <= hi)) throw new LabError(`maxAtm is ${lo} to ${hi} atm.`);
+      this.setting(ob.id, 'popAtm', opts.maxAtm);
+    }
     return this.setting(ob.id, 'stopper', on ? 1 : 0);
   }
 
@@ -920,14 +926,14 @@ export class Lab {
       on: o.on !== null ? this.nameOf(o.on) : null,
       settings: { ...o.set },
     };
-    if (o.mix) s.contents = contentsOf(o);
+    if (o.mix) s.contents = contentsOf(w, o);
     const reading = readingOf(w, o);
     if (reading) s.reading = reading;
     return s;
   }
 }
 
-function contentsOf(o: Obj): Contents {
+function contentsOf(w: World, o: Obj): Contents {
   const m = o.mix!;
   const mL = liquidML(m);
   const sp = mL > 0.05 ? speciate(m) : null;
@@ -951,9 +957,9 @@ function contentsOf(o: Obj): Contents {
       .map(([id, p]) => ({ phase: id, name: PHASES[id]?.name ?? id, formula: PHASES[id]?.formula ?? id, g: Number((p.n * (PHASES[id]?.M ?? 0)).toPrecision(4)) }))
       .filter((p) => p.g >= 1e-5),
     gasReleasedML: Object.fromEntries(Object.entries(m.gasTotal).filter(([, n]) => n > 1e-7).map(([g, n]) => [g, r3(n * MOLAR_GAS_ML)])),
-    ...(sealed(o) && {
+    ...(shut(w, o) && {
       gasInsideML: Object.fromEntries(Object.entries(o.head ?? {}).map(([g, n]) => [g, r3(n * MOLAR_GAS_ML)])),
-      pressureAtm: r3(pressureAtm(o)),
+      pressureAtm: r3(pressureAtm(w, o)),
     }),
     ...(o.popped !== undefined && { stopperPoppedAt: o.popped }),
   };

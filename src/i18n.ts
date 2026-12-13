@@ -283,6 +283,8 @@ const KO: Record<string, string> = {
   Open: '열림',
   Closed: '닫힘',
   Pressure: '압력',
+  'Pressure limit': '한계 압력',
+  'Tube stopper': '관 마개',
   'Gas inside': '내부 기체',
   'Stopper about to blow out': '마개 이탈 직전',
   'Stopper blown out at {t}': '{t} 마개 이탈',
@@ -604,8 +606,8 @@ const KO: Record<string, string> = {
     '항온 수조는 15~95 °C 사이에서 정한 온도를, 얼음 수조는 0 °C를 유지합니다. 안에 놓인 용기를 천천히 데우거나 식힙니다.',
   'Base and phenolphthalein in the flask, acid in the burette. Select the burette and set Flow; the pink fades near 25 mL. A flask dropped on the lower half of the stand sits under the tip.':
     '삼각 플라스크에는 염기와 페놀프탈레인이, 뷰렛에는 산이 들어 있습니다. 뷰렛을 선택해 유량을 정하면 25 mL 근처에서 분홍색이 사라집니다. 플라스크를 스탠드 아래쪽에 놓으면 뷰렛 끝 바로 아래에 자리 잡습니다.',
-  'Select a vessel, press Connect tube, then pick where the gas should go. Carbon dioxide from the marble turns the limewater milky; hydrogen from magnesium fills the gas syringe. Gases under Chemicals bubble in straight from a cylinder.':
-    '용기를 선택하고 관 연결을 누른 뒤, 기체를 보낼 곳을 고르세요. 대리석에서 나온 이산화 탄소는 석회수를 뿌옇게 하고, 마그네슘에서 나온 수소는 기체 주사기를 채웁니다. 시약의 기체는 봄베에서 바로 불어 넣습니다.',
+  'Select a vessel, press Connect tube, then pick where the gas should go; the tube leaves through a stopper. Carbon dioxide from the marble turns the limewater milky; hydrogen from magnesium fills the gas syringe. A vessel set to Stopper Closed keeps its gas: the Pressure rises, and past the Pressure limit the stopper flies out. Gases under Chemicals bubble in straight from a cylinder.':
+    '용기를 선택하고 관 연결을 누른 뒤, 기체를 보낼 곳을 고르세요. 관은 마개를 뚫고 나갑니다. 대리석에서 나온 이산화 탄소는 석회수를 뿌옇게 하고, 마그네슘에서 나온 수소는 기체 주사기를 채웁니다. 마개를 닫힘으로 두면 기체가 용기 안에 남아 압력이 오르고, 한계 압력을 넘으면 마개가 튀어 나갑니다. 시약의 기체는 봄베에서 바로 불어 넣습니다.',
   'The heating mantle boils water and ethanol; the condenser cools the vapour into the flask below it. Run it at x60, then select the receiver and compare it with the boiling flask.':
     '가열 맨틀이 물과 에탄올을 끓이고, 냉각기가 증기를 식혀 아래 플라스크에 모읍니다. x60으로 진행한 뒤 받는 플라스크를 선택해 끓는 플라스크와 비교해 보세요.',
   'My substances, first in the Chemicals list, opens an editor: give a substance a formula, molar mass, whether it is a solid, liquid or gas, how well it dissolves and a colour. It then works like any other chemical.':
@@ -631,6 +633,10 @@ const KO: Record<string, string> = {
   'Blank the spectrophotometer': '분광광도계 바탕 보정하기',
   'Remove a tube': '관 빼기',
   'Reset the gas syringe': '기체 주사기 초기화하기',
+  'Put one more 100 mL Erlenmeyer flask on the bench': '100 mL 삼각 플라스크 하나 더 놓기',
+  'Close it: Stopper Closed': '마개 닫힘으로 두기',
+  'Set its Pressure limit to 1.5 atm': '한계 압력 1.5 atm으로 정하기',
+  'Open a stopper': '마개 열기',
   'Bubble a gas from the Gases list into a vessel': '기체 목록의 기체를 용기에 불어 넣기',
   'Open My substances': '내 물질 열기',
   'Make a substance, or start from an example': '새 물질을 만들거나 예시에서 시작하기',

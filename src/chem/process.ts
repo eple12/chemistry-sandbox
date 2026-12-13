@@ -18,6 +18,10 @@ import {
 
 export interface StepEnv {
   dt: number;
+  /** Stoppered with no way out: the gas held over the contents (mol by gas; read, not changed: what
+   *  moves between it and the liquid comes back in StepOut.gas, negative for what dissolves), the
+   *  room it has, L, and the pressure inside, atm. Closed, nothing evaporates or boils away. */
+  closed?: { head: Record<string, number>; L: number; P: number };
   stir: boolean;
   /** Heat put into the contents by a heater, W. */
   heatW: number;
@@ -397,6 +401,47 @@ function partials(m: Mixture, T: number) {
   return { pw: (nw / tot) * gw * pVap(T), pe: (ne / tot) * ge * pEtOH(T) };
 }
 
+/** Vapour pressure of the liquid (water and ethanol over it), atm. */
+export function vaporPressure(m: Mixture, T = m.T): number {
+  const { pw, pe } = partials(m, T);
+  return pw + pe;
+}
+
+/** Henry's law constants at 25 °C, mol/(L atm), and how fast they fall with warming (K). */
+const HENRY: Record<string, { k: number; dT: number }> = { CO2: { k: 0.034, dT: 2400 }, NH3: { k: 59, dT: 4100 } };
+
+/** A closed vessel: the soluble gases move between the liquid and the gas over it toward Henry's law,
+ *  [X] = kH pX. Over the total pressure they bubble out; otherwise they cross the surface slowly,
+ *  faster stirred. Hydrogen, oxygen and nitrogen hardly dissolve and stay where they are. */
+function exchange(m: Mixture, closed: NonNullable<StepEnv['closed']>, dt: number, stir: boolean, gas: Record<string, number>) {
+  const V = aqueousL(m);
+  if (V <= 0) return;
+  const sp = speciate(m);
+  if (!sp) return;
+  const RT = 0.082057 * m.T;
+  const warm = (dT: number) => Math.exp(dT * (1 / m.T - 1 / T0));
+  const moves: { g: string; c: number; kH: number; max: number; apply: (d: number) => void }[] = [];
+  moves.push({ g: 'CO2', c: sp.c['H2CO3'] ?? 0, kH: HENRY.CO2.k * warm(HENRY.CO2.dT), max: m.aq.CO3 ?? 0, apply: (d) => addComps(m, { CO3: -1, H2O: 1 }, d) });
+  moves.push({ g: 'NH3', c: sp.c['NH3'] ?? 0, kH: HENRY.NH3.k * warm(HENRY.NH3.dT), max: m.aq.NH3 ?? 0, apply: (d) => addComps(m, { NH3: -1 }, d) });
+  for (const def of Object.values(GASES)) {
+    if (!def.comp || !def.sat || !COMPONENTS[def.comp] || HENRY[def.id]) continue;
+    const comp = def.comp;
+    moves.push({ g: def.id, c: m.aq[comp] ?? 0, kH: gasSat(def, m.T), max: m.aq[comp] ?? 0, apply: (d) => addComps(m, { [comp]: -1 }, d) });
+  }
+  for (const { g, c, kH, max, apply } of moves) {
+    const nh = closed.head[g] ?? 0;
+    if (c <= 0 && nh <= 0) continue;
+    // where the two would settle: the molecule shared between the liquid and the gas over it
+    const ceq = (c * V + nh) / (V + closed.L / (RT * kH));
+    const tau = c > kH * closed.P ? 1.5 : stir ? 200 : 1200;
+    let d = (c - ceq) * V * (1 - Math.exp(-dt / tau));
+    d = Math.max(-nh, Math.min(max, d));
+    if (Math.abs(d) <= 1e-15) continue;
+    apply(d);
+    gas[g] = (gas[g] ?? 0) + d;
+  }
+}
+
 /** Where the vapour pressure of the liquid reaches 1 atm. */
 export function boilingPoint(m: Mixture): number {
   const { nw, ne } = volatiles(m);
@@ -491,7 +536,7 @@ export function stepMixture(m: Mixture, env: StepEnv): StepOut {
   // evaporation below the boiling point, boiling above it
   const vapor = { H2O: 0, EtOH: 0 };
   m.boiling = false;
-  {
+  if (!env.closed) {
     const { pw, pe } = partials(m, m.T);
     const P = pw + pe;
     if (P > 0) {
@@ -516,7 +561,8 @@ export function stepMixture(m: Mixture, env: StepEnv): StepOut {
   if (env.reactions?.length && runCustom(m, env.reactions, dt, stir, gas, arrhenius)) reacted = true;
   // what reacted may now come out of solution or let more dissolve
   if (reacted) solubility(m, dt, stir);
-  outgas(m, dt, stir, gas);
+  if (env.closed) exchange(m, env.closed, dt, stir, gas);
+  else outgas(m, dt, stir, gas);
 
   // settle or stir up
   for (const [id, a] of Object.entries(m.phases)) {
@@ -538,13 +584,13 @@ export function stepMixture(m: Mixture, env: StepEnv): StepOut {
   m.Hprev = Hnow;
 
   // a hot reaction can push past boiling
-  if (boilOff(m, C(), vapor)) m.boiling = true;
+  if (!env.closed && boilOff(m, C(), vapor)) m.boiling = true;
 
   let total = 0;
   for (const [g, n] of Object.entries(gas)) {
     const made = n - (thru[g] ?? 0);
     if (made > 1e-15) m.gasTotal[g] = (m.gasTotal[g] ?? 0) + made;
-    total += n;
+    total += Math.max(0, n);
   }
   m.gasRate = total / dt;
   return { gas, vapor };

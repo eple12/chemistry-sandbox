@@ -19,6 +19,7 @@ function describeEn<T>(op: Op, exp: Experiment, R: (id: string) => T): (string |
       return [`Remove ${L(op.obj)}`];
     case 'set': {
       if (op.key === 'stopper') return [`${op.value ? 'Stopper' : 'Unstopper'} ${L(op.obj)}`];
+      if (op.key === 'popAtm') return [`Stopper limit ${op.value} atm`];
       const names: Record<string, string> = { heat: placedKind(exp, op.obj) === 'bath' ? 'Bath' : 'Heat', stir: 'Stir', valve: 'Flow', spin: 'Spin', wavelength: 'Wavelength' };
       const units: Record<string, string> = { heat: ' °C', valve: ' mL/s', spin: ' rpm', wavelength: ' nm' };
       const v = op.key === 'stir' ? (op.value ? 'on' : 'off') : op.value + (units[op.key] ?? '');
@@ -59,6 +60,7 @@ function describeKo<T>(op: Op, exp: Experiment, R: (id: string) => T): (string |
       return [`${L(op.obj)} 치우기`];
     case 'set': {
       if (op.key === 'stopper') return [`${L(op.obj)} 마개 ${op.value ? '닫기' : '열기'}`];
+      if (op.key === 'popAtm') return [`마개 한계 압력 ${op.value} atm`];
       if (op.key === 'stir') return [op.value ? '교반 켜기' : '교반 끄기'];
       if (op.key === 'heat') return [placedKind(exp, op.obj) === 'bath' ? (op.value ? `수조 ${op.value} °C` : '수조 끄기') : `가열 ${op.value} °C`];
       if (op.key === 'spin') return [op.value ? `원심분리 ${op.value} rpm` : '원심분리 멈추기'];

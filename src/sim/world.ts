@@ -15,7 +15,7 @@ import { isContainer, KIND, variantOf } from '../apparatus/registry';
 import { GASES, MOLAR_GAS_ML } from '../chem/data';
 import { cloneMixture, emptyMixture, liquidML, massG, solidML, speciate, T0, type Mixture } from '../chem/mixture';
 import type { CustomReaction } from '../chem/custom';
-import { equilibrate, filterLiquid, mixInto, settle, stepMixture, takeLiquid } from '../chem/process';
+import { equilibrate, filterLiquid, mixInto, pVap as pVapWater, settle, stepMixture, takeLiquid, vaporPressure } from '../chem/process';
 import { REAGENT } from '../chem/reagents';
 import { instrumentReading } from './instruments';
 
@@ -345,11 +345,19 @@ export function buretteReading(o: Obj): number {
 
 // ---- stoppers ----
 
-/** Whether a stopper closes the vessel. */
+/** Whether a stopper of its own closes the vessel (a tube's bored stopper aside). */
 export const sealed = (o: Obj) => !!o.set.stopper && !!KIND[o.kind].stoppable;
 
-/** Total pressure a stopper holds before it is blown out, atm. */
+/** Whether a tube leads gas out of the vessel: through a bored stopper, so it is closed but not shut. */
+export const tubeOut = (w: World, o: Obj) => Object.values(w.links).some((l) => l.a === o.id && w.objs[l.b]);
+
+/** Stoppered with no way out: what leaves the contents stays in the vessel. */
+export const holds = (w: World, o: Obj) => sealed(o) && !tubeOut(w, o);
+
+/** Pressure a stopper holds before it is blown out, atm: set per vessel, 2.5 if not. */
 export const POP_ATM = 2.5;
+export const POP_RANGE: [number, number] = [1.2, 10];
+export const popAtm = (o: Obj) => o.set.popAtm || POP_ATM;
 
 /** Room over the contents of a vessel, mL. */
 export function headSpaceML(o: Obj): number {
@@ -357,26 +365,29 @@ export function headSpaceML(o: Obj): number {
   return Math.max(0.5, brimML(o.kind, o.variant) - (m ? liquidML(m) + solidML(m) : 0));
 }
 
-/** Pressure in a stoppered vessel, atm: the air shut in at room temperature, warmed or cooled with
- *  the contents, and the gas held over them. An open vessel is at 1 atm. */
-export function pressureAtm(o: Obj): number {
-  if (!sealed(o)) return 1;
-  const T = o.mix?.T ?? T_ROOM;
+/** Pressure in a vessel, atm. Shut, it is the air closed in at room temperature (less its moisture),
+ *  warmed or cooled with the contents, the gas held over them, and the vapour of the liquid.
+ *  Open, or with a tube out, it is the room's 1 atm. */
+export function pressureAtm(w: World, o: Obj): number {
+  if (!holds(w, o)) return 1;
+  const m = o.mix;
+  const T = m?.T ?? T_ROOM;
+  const wet = !!m && liquidML(m) > 0.01;
+  const air = (1 - (wet ? pVapWater(T_ROOM) : 0)) * (T / T_ROOM);
   let n = 0;
   for (const v of Object.values(o.head ?? {})) n += v;
-  return T / T_ROOM + (n * 0.082057 * T) / (headSpaceML(o) / 1000);
+  return air + (n * 0.082057 * T) / (headSpaceML(o) / 1000) + (wet ? vaporPressure(m!) : 0);
 }
 
-/** A stoppered vessel with no tube leading out keeps what leaves its contents: gas stays over
- *  them and vapour runs back down. With a tube out, what it holds goes on through the tube; opened,
- *  it goes into the room. Too much pressure blows the stopper out. */
-function trap(w: World, o: Obj, gasOut: Record<number, Record<string, number>>, vaporOut: Record<number, { H2O: number; EtOH: number }>) {
-  const outlet = Object.values(w.links).some((l) => l.a === o.id && w.objs[l.b]);
-  if (!sealed(o)) {
+/** After a step: a shut vessel keeps what left its contents (and gives back what dissolved); with a
+ *  tube out, what it held goes on through the tube; opened, into the room. Past its limit the
+ *  stopper is blown out. */
+function trap(w: World, o: Obj, gasOut: Record<number, Record<string, number>>) {
+  if (!sealed(o) && !tubeOut(w, o)) {
     delete o.head;
     return;
   }
-  if (outlet) {
+  if (tubeOut(w, o)) {
     if (!o.head) return;
     const g = (gasOut[o.id] ??= {});
     for (const [k, v] of Object.entries(o.head)) g[k] = (g[k] ?? 0) + v;
@@ -386,18 +397,14 @@ function trap(w: World, o: Obj, gasOut: Record<number, Record<string, number>>, 
   const g = gasOut[o.id];
   if (g)
     for (const [k, v] of Object.entries(g)) {
-      if (!(v > 0)) continue;
+      if (!v) continue;
       o.head ??= {};
-      o.head[k] = (o.head[k] ?? 0) + v;
+      const n = (o.head[k] ?? 0) + v;
+      if (n > 1e-15) o.head[k] = n;
+      else delete o.head[k];
     }
   delete gasOut[o.id];
-  const v = vaporOut[o.id];
-  if (v && o.mix) {
-    o.mix.water += v.H2O;
-    if (v.EtOH > 0) o.mix.aq.EtOH = (o.mix.aq.EtOH ?? 0) + v.EtOH;
-    delete vaporOut[o.id];
-  }
-  if (pressureAtm(o) > POP_ATM) {
+  if (pressureAtm(w, o) > popAtm(o)) {
     o.set.stopper = 0;
     o.popped = w.t;
     delete o.head;
@@ -450,7 +457,7 @@ export function stepWorld(w: World, dt = DT, reactions?: readonly CustomReaction
       // gas piped into an empty vessel goes on through it, or out into the room
       if (w.gasIn[o.id]) gasOut[o.id] = w.gasIn[o.id];
       delete w.gasIn[o.id];
-      trap(w, o, gasOut, vaporOut);
+      trap(w, o, gasOut);
       continue;
     }
     const insulated = !!KIND[o.kind].insulated;
@@ -463,6 +470,7 @@ export function stepWorld(w: World, dt = DT, reactions?: readonly CustomReaction
       hA: H_AIR * areaCm2 * (insulated ? 0.04 : 1),
       Tamb: T_ROOM,
       topArea: insulated || KIND[o.kind].cell || sealed(o) ? 0 : (Math.PI * rIn * rIn) / 100,
+      closed: holds(w, o) ? { head: o.head ?? {}, L: headSpaceML(o) / 1000, P: pressureAtm(w, o) } : undefined,
       Cvessel: vesselC(o),
       gasIn: w.gasIn[o.id],
       reactions,
@@ -472,7 +480,7 @@ export function stepWorld(w: World, dt = DT, reactions?: readonly CustomReaction
     vaporOut[o.id] = out.vapor;
     delete w.gasIn[o.id];
     gasOut[o.id] = out.gas;
-    trap(w, o, gasOut, vaporOut);
+    trap(w, o, gasOut);
     // overflow
     const brim = brimML(o.kind, o.variant);
     const now = liquidML(o.mix);
