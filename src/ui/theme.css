@@ -2225,6 +2225,157 @@ html.touch[data-layout='narrow'] {
   padding-left: calc(var(--p) * 14);
 }
 
+/* the dog chew in the menu corner */
+.ibtn.chew img {
+  width: calc(var(--p) * 16);
+  height: calc(var(--p) * 8);
+  image-rendering: pixelated;
+}
+.ibtn.chew:active img {
+  transform: translateY(var(--p));
+}
+
+/* first-visit encounter: the battle is laid out in native pixels, sized inline */
+.enc {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: #fff;
+  cursor: default;
+}
+.enc.flash {
+  animation: enc-blink 0.17s steps(1) 4;
+}
+.enc.swirl,
+.enc.battle {
+  background: #000;
+}
+.enc.out {
+  opacity: 0;
+  transition: opacity 0.4s steps(4);
+}
+@keyframes enc-blink {
+  0% {
+    background: #000;
+  }
+  50% {
+    background: transparent;
+  }
+}
+.enc-stage {
+  position: relative;
+  flex: none;
+  opacity: 0;
+}
+.enc.battle .enc-stage {
+  opacity: 1;
+}
+.enc-stage > * {
+  position: absolute;
+}
+.enc-px {
+  position: absolute;
+  image-rendering: pixelated;
+}
+.enc-dog {
+  image-rendering: pixelated;
+  animation: enc-bob 0.8s steps(1) infinite;
+}
+@keyframes enc-bob {
+  50% {
+    transform: translateY(-3%);
+  }
+}
+.enc-box {
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: #fff;
+  background: #000;
+}
+.enc-text {
+  cursor: pointer;
+}
+.enc-text .unt {
+  opacity: 0;
+}
+.enc-line a {
+  color: #fff;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+.enc-opt {
+  position: absolute;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: #fff;
+  font: inherit;
+  line-height: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.enc-hp {
+  background: #fbff29;
+}
+.enc-btn {
+  box-sizing: border-box;
+  padding: 0;
+  background: #000;
+  border-style: solid;
+  border-color: #f67c33;
+  cursor: pointer;
+}
+.enc-btn.on {
+  border-color: #ff0;
+}
+.enc-btn .enc-ko {
+  position: absolute;
+  color: #f67c33;
+  white-space: nowrap;
+}
+.enc-btn.on .enc-ko {
+  color: #ff0;
+}
+.enc-heart,
+.enc-bang {
+  position: fixed;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.enc-heart {
+  transform: translate(-50%, -50%);
+}
+.enc-heart.fly {
+  transition:
+    left 0.5s linear,
+    top 0.5s linear;
+}
+.enc-heart.off {
+  visibility: hidden;
+}
+.enc-bang {
+  animation: enc-pop 0.12s steps(1);
+}
+@keyframes enc-pop {
+  from {
+    transform: translateY(20%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .enc.flash {
+    animation: none;
+    background: #000;
+  }
+  .enc-dog,
+  .enc-bang {
+    animation: none;
+  }
+}
+
 .tbtn.primary:disabled {
   background: var(--c-panelHi);
   border-color: var(--c-lineSoft);

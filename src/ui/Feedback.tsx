@@ -110,7 +110,7 @@ export function FeedbackView() {
   return (
     <section className="fb">
       <div className="mhead">
-        <span className="htitle">{tr('Report a bug or suggest an update')}</span>
+        <span className="htitle">{tr('Report a bug / suggest an update')}</span>
       </div>
       <div className="fbkind">
         {(['bug', 'idea'] as FeedbackKind[]).map((k) => (

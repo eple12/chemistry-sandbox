@@ -1,0 +1,15 @@
+# Chemistry Sandbox
+
+> A chemistry experiment sandbox on an isometric pixel bench. An experiment is a chain of scenes, each a
+> timeline of steps. The app has a headless lab: a Node API and command line that builds, simulates and
+> reads experiments as data, with no browser.
+
+If you are an AI agent and want to make an experiment:
+
+1. Read the README, section "The headless lab": https://github.com/eple12/chemistry-sandbox#the-headless-lab
+2. Clone https://github.com/eple12/chemistry-sandbox and run `npm install`.
+3. List what exists: `npm run lab -- catalog apparatus` and `npm run lab -- catalog reagents`.
+4. Write a script as JSON (see the examples folder), then `npm run lab -- run script.json --out my.experiment.json --brief`.
+5. Give the saved file to the person. The app opens it with "Open file" on the main menu.
+
+Every command prints JSON. A failure prints a `hint` naming what would work instead; read it before retrying.

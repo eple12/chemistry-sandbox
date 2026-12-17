@@ -19,6 +19,7 @@ import { SceneBar } from './ui/SceneBar';
 import { TopBar } from './ui/TopBar';
 import { Menu } from './ui/Menu';
 import { Splash } from './ui/Splash';
+import { Encounter } from './ui/Encounter';
 import { linkedShare, openShare } from './cloud/cloud';
 import { linkedPost, openPost } from './cloud/gallery';
 import { firebaseConfig } from './cloud/config';
@@ -181,6 +182,7 @@ export function App() {
     <>
       {screen === 'menu' ? <Menu key={lang} /> : <Editor key={lang} />}
       {splash && <Splash onDone={done} />}
+      {!splash && <Encounter />}
       <FullText />
       <HandlePicker />
     </>

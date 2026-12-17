@@ -11,6 +11,7 @@ import { Icon, IconButton, FullscreenButton } from './parts';
 import { coarse } from './layout';
 import type { IconName } from '../art/icons';
 import { APP_NAME } from './Splash';
+import { ChewButton } from './Encounter';
 import { scenes, when } from './when';
 import { GalleryView, MembersView, PostPop, RankBadge } from './Gallery';
 import { FeedbackView, InboxView, UnreadMark } from './Feedback';
@@ -557,7 +558,7 @@ export function Menu() {
             <Icon name="flag" />
             {/* when it must wrap, it wraps at the slash only */}
             <span className="rlabel">
-              {tr('Report a bug or suggest an update')
+              {tr('Report a bug / suggest an update')
                 .split(' / ')
                 .map((part, i, all) => (
                   <span key={i}>{part + (i < all.length - 1 ? ' /' : '')}</span>
@@ -651,6 +652,7 @@ export function Menu() {
         )}
       </main>
       <footer className="status">
+        <ChewButton />
         {notice && <span className={'cell ' + (ok ? 'accent' : 'warn')}>{notice}</span>}
         <div className="spacer" />
         <FullscreenButton />
