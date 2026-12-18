@@ -496,7 +496,7 @@ export function Menu() {
             ev.target.value = '';
             if (!f) return;
             const exp = await readExperimentFile(f);
-            if (!exp) return store.say(tr('Not an experiment file'));
+            if (typeof exp === 'string') return store.say(exp);
             try {
               store.open(exp, library.create(exp, here));
             } catch {

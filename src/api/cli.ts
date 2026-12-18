@@ -1,6 +1,6 @@
 // Command line front of the headless lab. Every command prints JSON to stdout; errors print
 // { "ok": false, "error": ... } and exit with code 1. Run `npm run lab -- help`.
-import { catalog, Lab, LabError, runScript, ScriptError, type Script } from './index';
+import { agentGuide, catalog, Lab, LabError, runScript, ScriptError, type Script } from './index';
 
 // the few Node globals this file needs (the project has no Node type package)
 declare const process: { argv: string[]; exitCode?: number; stdout: { write(s: string): void } };
@@ -20,6 +20,8 @@ const HELP = `Chemistry Sandbox headless lab
       The steps of a scene in plain English.
   lab tutorial --out <file.json>
       Write the built-in tutorial experiment.
+  lab guide [--out file]
+      The guide for AI agents (plain text), the same as public/llms.txt.
 
 Experiment files are the ones the app's Open file button reads and its export writes.`;
 
@@ -101,6 +103,13 @@ async function main() {
       if (typeof opt.out !== 'string') throw new LabError('tutorial needs --out <file.json>.');
       fs.writeFileSync(opt.out, JSON.stringify(Lab.tutorial().toJSON(), null, 2));
       out({ ok: true, saved: opt.out });
+      return;
+    }
+    case 'guide': {
+      if (typeof opt.out === 'string') {
+        fs.writeFileSync(opt.out, agentGuide());
+        out({ ok: true, saved: opt.out });
+      } else process.stdout.write(agentGuide());
       return;
     }
     default:

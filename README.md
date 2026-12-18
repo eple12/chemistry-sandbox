@@ -63,6 +63,7 @@ and exits with code 1. `hint` names what would work instead, so read it before r
 | `series <file> --obj NAME --q QUANTITY [--scene N] [--from S] [--to S] [--every S]` | One quantity over time. |
 | `steps <file> [--scene N]` | The steps of a scene, in plain English. |
 | `tutorial --out <file>` | Writes the built-in tutorial, a good example of every feature. |
+| `guide [--out file]` | Prints the guide for AI agents, the same text as [`public/llms.txt`](public/llms.txt) and the hidden block in the page. |
 
 ### Quick start: JavaScript
 
@@ -324,6 +325,16 @@ before, starting at 0). Its other keys are the API arguments:
 no `report.at`, the result has the end of every scene. A mistake stops the run with its place in the script,
 for example `"where": "scenes[0].steps[3] (add)"`. The examples in [`examples/`](examples) run in the tests,
 so they stay correct.
+
+**Open file reads scripts too.** The app's **Open file** takes a script as well as an experiment file, so an
+agent that cannot run code can write a script by hand and the person opens it directly. A mistake in the
+script shows in the status bar with its place, for example `scenes[0].steps[3] (add): ...`.
+
+**The agent guide.** [`src/api/guide.md`](src/api/guide.md) is the text agents read: the script format, the
+rules that trip them up, and the lists of apparatus, reagents and species filled in from the catalog. It is
+served as `public/llms.txt` and placed, hidden from people, in the page (`index.html`, built in by
+`vite.config.ts`). After you change the guide or anything the catalog lists, run
+`npm run lab -- guide --out public/llms.txt`; a test fails until `public/llms.txt` matches.
 
 ## Tips for agents
 

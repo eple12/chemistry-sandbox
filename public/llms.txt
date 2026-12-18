@@ -1,15 +1,373 @@
-# Chemistry Sandbox
+# Chemistry Sandbox: guide for AI agents
 
-> A chemistry experiment sandbox on an isometric pixel bench. An experiment is a chain of scenes, each a
-> timeline of steps. The app has a headless lab: a Node API and command line that builds, simulates and
-> reads experiments as data, with no browser.
+Chemistry Sandbox is a chemistry experiment sandbox on an isometric pixel bench. An experiment is a chain of
+scenes, and each scene is a timeline of steps (place apparatus, add reagents, heat, stir, transfer, connect gas
+tubes). The app simulates it: dissolving, precipitation, pH, heat, gases, filtering, light absorption and more.
 
-If you are an AI agent and want to make an experiment:
+- App: https://eple12.github.io/chemistry-sandbox/
+- Repository: https://github.com/eple12/chemistry-sandbox
+- Full reference: https://github.com/eple12/chemistry-sandbox#the-headless-lab
 
-1. Read the README, section "The headless lab": https://github.com/eple12/chemistry-sandbox#the-headless-lab
-2. Clone https://github.com/eple12/chemistry-sandbox and run `npm install`.
-3. List what exists: `npm run lab -- catalog apparatus` and `npm run lab -- catalog reagents`.
-4. Write a script as JSON (see the examples folder), then `npm run lab -- run script.json --out my.experiment.json --brief`.
-5. Give the saved file to the person. The app opens it with "Open file" on the main menu.
+If a person gave you this page or the repository and asked for an experiment, this guide is everything you need.
+Your job is to produce one JSON file. The person opens it in the app, on the main menu with "Open file", and
+the experiment appears on the bench, ready to play.
 
-Every command prints JSON. A failure prints a `hint` naming what would work instead; read it before retrying.
+## Two ways to make the file
+
+The app's "Open file" accepts two kinds of JSON file:
+
+1. A script: the format below, written by hand. Short and readable. Use this if you cannot run code.
+2. An experiment file: what the lab saves. Never write one by hand (it has ids and a recorded list of
+   operations); let the lab produce it from a script.
+
+Which one you give depends on what you can do:
+
+A. You can run shell commands (Node 20 or newer):
+
+```
+git clone https://github.com/eple12/chemistry-sandbox
+cd chemistry-sandbox
+npm install
+npm run lab -- catalog apparatus
+npm run lab -- catalog reagents
+npm run lab -- run script.json --out my.experiment.json --brief
+```
+
+   `run` builds the script, simulates it and prints JSON: `warnings`, `failed` (steps that did not apply),
+   the snapshots and series you asked for in `report`. Fix every warning and every failed step, then give the
+   person `my.experiment.json`. Every command prints JSON; an error prints `error`, `where` and a `hint`
+   that names what would work instead, so read the hint before retrying. Other commands:
+   `inspect <file> --t 30`, `series <file> --obj "Beaker 1" --q pH --every 5`, `steps <file>`.
+   Under 20 lines of Node can also drive the lab directly (`import { Lab } from './dist-lab/lab.mjs'`);
+   see the README.
+
+B. You cannot run anything: write the script (below) and give it to the person as a `.json` file or a code
+   block to save as `something.json`. They open it with "Open file". If a step is wrong, the app says where,
+   for example `scenes[1].steps[2] (add): ...`; send that message back to yourself and fix the step. You cannot
+   check the numbers yourself, so keep to ids from the lists below and stay inside the limits.
+
+Say which way you took when you hand it over, and say what to look at (the scene notes help).
+
+## A script, in full
+
+```json
+{
+  "title": "Name of the experiment",
+  "substances": ["Glucose"],
+  "reactions": [{ "name": "Fermentation", "equation": "Glucose -> 2 C2H5OH + 2 g:CO2", "k": 0.00001, "Ea": 40 }],
+  "scenes": [
+    { "name": "Scene name", "length": 60, "note": "Shown to the person while this scene plays.",
+      "steps": [ { "t": 0, "do": "place", "kind": "beaker", "variant": "250", "as": "beaker" } ] }
+  ],
+  "report": {
+    "at": [{ "scene": 0, "t": 30, "objects": ["beaker"] }],
+    "series": [{ "obj": "beaker", "quantity": "pH", "scene": 0, "every": 5 }]
+  }
+}
+```
+
+- `title`: names the experiment in the menu ("Untitled" when left out).
+- `scenes`: at least one. Each has `name`, `length` in seconds (1 to 3600, default 60), `note` (a sentence or
+  two to the person: what is being done and what to watch) and `steps`.
+- A scene starts with the bench exactly as the previous scene ended: objects and their contents carry over, so
+  place apparatus once and refer to it in later scenes by the same `as` name. Use scenes for stages (prepare,
+  react, filter, measure), not for every step.
+- `substances` and `reactions` are optional: your own compounds and your own reactions (below).
+- `report` only matters when you run the lab (route A); the app ignores it. Without `report.at` you get a
+  snapshot of the end of every scene.
+
+### Steps
+
+Each step is an object with `do` and, optionally, `t`: seconds into its scene. If `t` is left out, the step
+happens at the time of the step before it (0 for the first). The simulation steps every 0.25 s.
+`{ "do": "wait", "s": 10 }` moves the time on. If a step happens after the scene's `length`, the scene grows.
+
+| `do` | Keys | Does |
+| --- | --- | --- |
+| `place` | `kind`, `variant`, `x`, `y`, `rot`, `on`, `as` | Puts apparatus on the bench. |
+| `move` | `obj`, `x`, `y`, `on` | Moves it, or stands it on another device. |
+| `rotate` | `obj`, `rot` (quarter turns) | Box devices only. |
+| `remove` | `obj` | Takes it off the bench. |
+| `add` | `obj`, `reagent`, `amount` | Adds a reagent from the lists below. |
+| `transfer` | `from`, `to`, `mL` (a number or `"all"`) | Pours or pipettes liquid; `"all"` also takes loose solids. |
+| `empty` | `obj` | Throws the contents away. |
+| `heat` | `obj`, `celsius` | A hot plate, mantle or water bath; 0 turns it off. |
+| `stir` | `obj`, `on` (default true) | A hot plate stirrer. |
+| `valve` | `obj`, `mLps` | A burette, 0 to 2 mL/s. |
+| `spin` | `obj`, `rpm` | A centrifuge, 0 to 6000. |
+| `wavelength` | `obj`, `nm` | A spectrophotometer, 340 to 900. |
+| `tare` | `obj` | A balance (zero it), or a spectrophotometer (the sample in it becomes the blank). |
+| `tube` | `from`, `to`, `as` | A gas tube from a vessel to another vessel (it bubbles through), a gas syringe or a condenser. |
+| `removeTube` | `tube` | |
+| `wait` | `s` | Moves the time on. |
+
+### Rules that save a failed run
+
+- Name everything with `as` and refer to it by that name (or by its label such as `Beaker 1`, in order of
+  placement). `obj`, `from`, `to`, `on` take a name, a label or a numeric id.
+- Place before you use. Containers do not float: a burette, hot plate, mantle, balance, bath, filter,
+  centrifuge, condenser or instrument holds a container, so place the container `on` it. A probe
+  (`thermometer`, `phmeter`, `condmeter`) goes `on` the container whose liquid it reads. A device holds one
+  container; a probe kind goes into a container once. Leave `x` and `y` out and the lab picks a free spot;
+  positions are in tiles (1 tile = 25 mm) and objects may not overlap.
+- Containers: `beaker`, `erlenmeyer`, `roundflask`, `testtube`, `dish`, `cylinder`, `volflask`, `cuvette`,
+  `calorimeter`. Do not exceed the size you chose (a 100 mL beaker holds about 100 mL; more spills).
+  A beaker does not go on a beaker, and a reagent needs a vessel to go into.
+- Sizes are strings in `variant`: "250" for a 250 mL beaker. Leave it out for the default.
+- Amounts follow the reagent's unit: mL for liquids and solutions, g for solids (`s:`), drops for indicators,
+  mL of gas for `gas:` reagents. Reagent ids are exact: copy them from the list below. A reagent can also be
+  named by its full name ("Hydrochloric acid 1 M") or label ("HCl 1 M").
+- `transfer` out of a vessel needs liquid in it. To fill a burette, `add` to the burette (up to its size).
+  A burette drains into the container on it when `valve` is open: `valve` to 0.25 mL/s, later back to 0.
+- To read something over time, make time pass: heating, dissolving, filtering and reactions take
+  seconds to minutes, so give scenes enough `length`. A heater needs time to heat the liquid.
+- Gas: gas given off in an open vessel escapes into the room unless a `tube` leads it to a vessel (it bubbles
+  through), a `syringe` (collects up to 100 mL) or a `condenser`. Stoppers are in the lab API, not in scripts.
+- Colours, precipitates, pH, temperature, mass and readings come from the simulation; you do not write them.
+  Do not state results you have not seen. With route A, read them from `run`, `inspect` and `series`. With
+  route B, describe the setup and what the person should look for, not numbers you cannot verify.
+- Put a `note` on each scene saying what to do or look at. Keep it plain and short.
+- The person plays the timeline, so choose times that make the scene readable: a few seconds between
+  additions, a minute or two of waiting for something slow.
+
+### A complete script
+
+```json
+{
+  "title": "Copper hydroxide",
+  "scenes": [
+    {
+      "name": "Precipitate",
+      "length": 60,
+      "note": "0.5 M copper sulfate with 1 M sodium hydroxide: a pale blue precipitate.",
+      "steps": [
+        {
+          "do": "place",
+          "kind": "hotplate",
+          "as": "plate"
+        },
+        {
+          "do": "place",
+          "kind": "beaker",
+          "variant": "250",
+          "on": "plate",
+          "as": "beaker"
+        },
+        {
+          "do": "add",
+          "obj": "beaker",
+          "reagent": "CuSO4-0.5",
+          "amount": 20
+        },
+        {
+          "t": 5,
+          "do": "add",
+          "obj": "beaker",
+          "reagent": "NaOH-1",
+          "amount": 20
+        },
+        {
+          "do": "stir",
+          "obj": "plate"
+        }
+      ]
+    },
+    {
+      "name": "Filter",
+      "length": 90,
+      "note": "The solid stays on the paper, the liquid runs through.",
+      "steps": [
+        {
+          "do": "place",
+          "kind": "filter",
+          "variant": "paper",
+          "as": "funnel"
+        },
+        {
+          "do": "place",
+          "kind": "beaker",
+          "variant": "100",
+          "on": "funnel",
+          "as": "filtrate"
+        },
+        {
+          "t": 5,
+          "do": "transfer",
+          "from": "beaker",
+          "to": "funnel",
+          "mL": "all"
+        }
+      ]
+    }
+  ],
+  "report": {
+    "at": [
+      {
+        "scene": 0,
+        "t": 60
+      },
+      {
+        "scene": 1
+      }
+    ],
+    "series": [
+      {
+        "obj": "beaker",
+        "quantity": "pH",
+        "scene": 0,
+        "every": 10
+      }
+    ]
+  }
+}
+```
+
+### Your own substances and reactions
+
+Both are optional and cover things the catalog lacks.
+
+- `substances`: preset keys (`Glucose`, `Fructose`, `Urea`, `Glycerol`, `Sulfur dioxide`, `Chlorine`,
+  `Methane`, `Naphthalene`) or objects `{ "name", "formula", "M", "state", "rho", "solubility", "miscible",
+  "dHf", "dHsol", "rotation", "color" }`. `state` is "s", "l" or "g"; `solubility` is g per 100 g water at 25 °C
+  (`null` for insoluble); `M` comes from the formula when left out; `color` is a number such as 0xRRGGBB
+  written in decimal. Add one with `add` using its name; it dissolves without splitting into ions and does not
+  change the pH.
+- `reactions`: `{ "name", "equation", "k", "Ea", "dG" }`. `equation` is like `"2 H2O2 -> 2 H2O + g:O2"`:
+  terms joined by ` + ` with spaces, arrow `->`, coefficients optional. Species are written as below.
+  `k` is the rate constant at 25 °C and `Ea` the activation energy in kJ/mol. The rate is `k` times the product
+  of the reactant concentrations (mol/L) raised to their coefficients, in mol/(L s). Start small
+  (k near 1e-4) and look at a series before raising it; a fast reaction finishes before the person sees it.
+  Optional `dG` (kJ/mol, 25 °C) makes the reaction reversible and settle where Q = K.
+- Species names in equations: dissolved `Ag+`, `Cu2+`, `NH3`, `H+`, `OH-`, `H2O`; solid or pure liquid with a
+  prefix `ph:AgCl` or `AgCl(s)`; gas `g:CO2` (gases can only be products); your substance by name (dissolved).
+  The lists below show the species the lab knows. An equation must balance in atoms and charge; the lab warns
+  when it does not.
+
+## What exists
+
+Apparatus, as `kind` (role): sizes for `variant`, default first marked with *.
+
+- beaker (container): 50, 100, *250, 500, 1000
+- erlenmeyer (container): 50, 100, *250, 500
+- roundflask (container): 100, *250, 500
+- testtube (container): 10, *20, 50
+- dish (container): *60, 150
+- cuvette (container): *3.5
+- calorimeter (container): *200
+- cylinder (container): 10, 25, *50, 100, 250
+- volflask (container): 50, *100, 250
+- pipette (pipette): 5, *10, 25
+- dropper (pipette): *3
+- burette (burette): 25, *50; holds a container under its tip
+- balance (balance): *std, analytical; holds one container on top; reads mass, g (analytical: 4 decimals)
+- hotplate (hotplate): *std; holds one container on top
+- mantle (hotplate): *std; holds one container on top
+- bath (hotplate): *std; holds one container on top; reads water temperature, °C
+- icebath (hotplate): *std; holds one container on top
+- centrifuge (centrifuge): *std; holds one of: testtube; reads speed, rpm
+- filter (filter): *paper, buchner; holds a container under its tip
+- condenser (condenser): *liebig; holds a container at its outlet
+- thermometer (probe): *std; reads temperature, °C
+- phmeter (probe): *std; reads pH
+- syringe (syringe): *100
+- condmeter (probe): *std; reads conductivity, mS/cm (shown in µS/cm below 1)
+- spectro (instrument): *uvvis; holds one of: cuvette, testtube; reads absorbance at the set wavelength, against its blank; spectrum() for a scan
+- turbidimeter (instrument): *std; holds one of: cuvette, testtube; reads turbidity, NTU
+- polarimeter (instrument): *std; reads optical rotation through 1 dm, degrees (cell must be full)
+- refractometer (instrument): *abbe; reads refractive index nD
+
+Reagents, as `id` (unit): `add` takes the id.
+
+- water (mL): Distilled water
+- HCl-0.1 (mL): Hydrochloric acid 0.1 M
+- HCl-1 (mL): Hydrochloric acid 1 M
+- HCl-6 (mL): Hydrochloric acid 6 M
+- H2SO4-1 (mL): Sulfuric acid 1 M
+- HNO3-1 (mL): Nitric acid 1 M
+- AcOH-1 (mL): Acetic acid 1 M
+- NaOH-0.1 (mL): Sodium hydroxide 0.1 M
+- NaOH-1 (mL): Sodium hydroxide 1 M
+- NH3-1 (mL): Ammonia solution 1 M
+- NH3-6 (mL): Ammonia solution 6 M
+- limewater (mL): Limewater (saturated)
+- H2O2-3 (mL): Hydrogen peroxide 3%
+- NaCl-0.1 (mL): Sodium chloride 0.1 M
+- AgNO3-0.1 (mL): Silver nitrate 0.1 M
+- CuSO4-0.5 (mL): Copper(II) sulfate 0.5 M
+- BaCl2-0.1 (mL): Barium chloride 0.1 M
+- PbNO3-0.1 (mL): Lead(II) nitrate 0.1 M
+- KI-0.1 (mL): Potassium iodide 0.1 M
+- FeCl3-0.1 (mL): Iron(III) chloride 0.1 M
+- FeSO4-0.1 (mL): Iron(II) sulfate 0.1 M
+- Na2CO3-0.5 (mL): Sodium carbonate 0.5 M
+- Na2SO4-0.1 (mL): Sodium sulfate 0.1 M
+- K2CrO4-0.1 (mL): Potassium chromate 0.1 M
+- KMnO4-0.01 (mL): Potassium permanganate 0.01 M
+- NiSO4-0.1 (mL): Nickel(II) sulfate 0.1 M
+- CoCl2-0.1 (mL): Cobalt(II) chloride 0.1 M
+- ZnSO4-0.5 (mL): Zinc sulfate 0.5 M
+- CaCl2-0.1 (mL): Calcium chloride 0.1 M
+- H2SO4-conc (mL): Sulfuric acid 98%
+- AcOH-glacial (mL): Glacial acetic acid
+- EtOH (mL): Ethanol
+- gas:H2 (mL): Hydrogen
+- gas:O2 (mL): Oxygen
+- gas:N2 (mL): Nitrogen
+- gas:CO2 (mL): Carbon dioxide
+- gas:NH3 (mL): Ammonia gas
+- s:NaCl (g): Sodium chloride
+- s:NaOH (g): Sodium hydroxide
+- s:KNO3 (g): Potassium nitrate
+- s:NH4NO3 (g): Ammonium nitrate
+- s:NH4Cl (g): Ammonium chloride
+- s:NaHCO3 (g): Sodium bicarbonate
+- s:Na2CO3 (g): Sodium carbonate
+- s:NaAc (g): Sodium acetate
+- s:CuSO4.5H2O (g): Copper(II) sulfate
+- s:KI (g): Potassium iodide
+- s:KMnO4 (g): Potassium permanganate
+- s:CaCO3 (g): Calcium carbonate
+- s:Sucrose (g): Sucrose
+- s:Mg (g): Magnesium ribbon
+- s:Zn (g): Zinc granules
+- s:Zn:powder (g): Zinc powder
+- s:Fe (g): Iron filings
+- s:Cu (g): Copper turnings
+- s:Al (g): Aluminium foil
+- s:MnO2 (g): Manganese dioxide
+- s:Ca(OH)2 (g): Calcium hydroxide
+- s:AgNO3 (g): Silver nitrate
+- s:Pb(NO3)2 (g): Lead(II) nitrate
+- phph (drops): Phenolphthalein
+- mo (drops): Methyl orange
+- btb (drops): Bromothymol blue
+- univ (drops): Universal indicator
+
+Reaction species the lab knows, by id:
+
+- Dissolved: H+, OH-, H2O, Na+, K+, Ag+, Cu2+, Zn2+, Mg2+, Ca2+, Ba2+, Fe2+, Fe3+, Pb2+, Al3+, Ni2+, Co2+, Mn2+, Cl-, Br-, I-, NO3-, MnO4-, CrO4 2-, Ac, CO3, NH3, PO4, SO4, H2O2, I2, Sucrose, EtOH
+- Solids: ph:NaCl, ph:KCl, ph:NaOH, ph:KNO3, ph:NH4NO3, ph:NH4Cl, ph:NaHCO3, ph:Na2CO3, ph:NaAc, ph:CuSO4.5H2O, ph:KI, ph:KMnO4, ph:AgNO3, ph:Pb(NO3)2, ph:BaCl2.2H2O, ph:CaCl2, ph:Na2SO4, ph:K2CrO4, ph:ZnSO4.7H2O, ph:FeSO4.7H2O, ph:FeCl3.6H2O, ph:NiSO4.6H2O, ph:CoCl2.6H2O, ph:Sucrose, ph:AgCl, ph:AgBr, ph:AgI, ph:Ag2CrO4, ph:Ag2O, ph:Ag2CO3, ph:BaSO4, ph:BaCO3, ph:BaCrO4, ph:CaCO3, ph:CaSO4.2H2O, ph:Ca(OH)2, ph:Mg(OH)2, ph:MgCO3, ph:Cu(OH)2, ph:CuO, ph:CuCO3, ph:Fe(OH)3, ph:Fe(OH)2, ph:Zn(OH)2, ph:ZnCO3, ph:Al(OH)3, ph:Ni(OH)2, ph:Co(OH)2, ph:Mn(OH)2, ph:PbCl2, ph:PbI2, ph:PbSO4, ph:PbCrO4, ph:Pb(OH)2, ph:Ca3(PO4)2, ph:Mg, ph:Al, ph:Zn, ph:Fe, ph:Pb, ph:Cu, ph:Ag, ph:MnO2
+- Liquids: ph:H2SO4(l), ph:AcOH(l), ph:EtOH(l)
+- Gases: g:H2, g:O2, g:N2, g:CO2, g:NH3, g:NO
+
+Limits: scenes run 1 to 3600 s; the simulation steps every 0.25 s; a heater has its own maximum (hot plate
+350 °C, mantle 450 °C, water bath 15 to 95 °C).
+
+## Common mistakes
+
+- Guessing a reagent id or a size. Copy ids from the lists above, or run `catalog` on route A.
+- Placing a container without a stand and then adding a probe `on` something else.
+- Adding more liquid than the container holds; transferring from an empty vessel; adding a solid in mL.
+- Assuming time passes by itself between steps: nothing moves the clock except `t` and `wait`.
+- Scenes with no `length` long enough for the slow part of the experiment.
+- Using the same `as` name twice.
+- Writing an experiment file by hand. Write a script instead.
+
+## When you hand it over
+
+Give the person the file, tell them to open the main menu, press "Open file" and pick it, and tell them
+what the experiment shows and which scene to watch. If you ran the lab, say what you saw in the results.
+If you could not run it, say so.
+
+More: https://github.com/eple12/chemistry-sandbox#the-headless-lab (API, instruments, every command). The
+examples folder in the repository has scripts that are run in the tests, so they stay correct.

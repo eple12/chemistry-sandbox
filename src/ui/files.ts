@@ -1,4 +1,5 @@
 // Experiments to and from JSON files.
+import { t } from '../i18n';
 import { checkExperiment } from '../sim/validate';
 import type { Experiment } from '../sim/timeline';
 
@@ -11,11 +12,29 @@ export function exportExperiment(exp: Experiment) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/** The experiment in a picked file, or null when it is not one. */
-export async function readExperimentFile(f: File): Promise<Experiment | null> {
+/** A script (see "Scripts (JSON)" in the README): scenes of timed steps, not recorded ops. */
+const isScript = (v: unknown): boolean => {
+  const scenes = (v as { scenes?: unknown } | null)?.scenes;
+  return Array.isArray(scenes) && scenes.length > 0 && scenes.every((s) => !!s && typeof s === 'object' && !('ops' in s));
+};
+
+/** The experiment in a picked file, an experiment file or a script; otherwise the message to show. */
+export async function readExperimentFile(f: File): Promise<Experiment | string> {
+  const no = t('Not an experiment file');
+  let json: unknown;
   try {
-    return checkExperiment(JSON.parse(await f.text()));
+    json = JSON.parse(await f.text());
   } catch {
-    return null;
+    return no;
+  }
+  try {
+    const exp = checkExperiment(json);
+    if (exp) return exp;
+    if (!isScript(json)) return no;
+    // the lab loads only when a script is opened
+    const { runScript } = await import('../api/script');
+    return runScript(json as Parameters<typeof runScript>[0]).lab.toJSON();
+  } catch (e) {
+    return e instanceof Error && e.message ? e.message.slice(0, 160) : no;
   }
 }

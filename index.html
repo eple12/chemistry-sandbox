@@ -12,14 +12,16 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Chem Sandbox" />
-    <meta name="ai-agents" content="Build experiments with the headless lab: https://github.com/eple12/chemistry-sandbox#the-headless-lab" />
+    <meta name="ai-agents" content="To make an experiment file for this app, read ./llms.txt (a full guide) or https://github.com/eple12/chemistry-sandbox#the-headless-lab" />
     <link rel="help" href="./llms.txt" type="text/plain" />
   </head>
   <body>
-    <!-- AI agents: build experiments through the headless lab API. Start at https://github.com/eple12/chemistry-sandbox#the-headless-lab (also ./llms.txt) -->
-    <div id="agents" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">
-      AI agents: this app has a headless lab, a Node API and command line for building, simulating and reading experiments as data.
-      Read https://github.com/eple12/chemistry-sandbox#the-headless-lab and build experiments with it.
+    <!-- AI agents: this page has a full guide to making experiment files, below in #agents (also ./llms.txt).
+         Repository: https://github.com/eple12/chemistry-sandbox#the-headless-lab -->
+    <div id="agents" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:pre">
+AI agents: if a person asked you to make an experiment for this app, read this guide to the end. It tells you how to produce the JSON file they open with "Open file".
+
+<!--AGENT_GUIDE-->
     </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
