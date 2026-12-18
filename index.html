@@ -5,24 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Chemistry Sandbox</title>
     <meta name="theme-color" content="#f7f6f2" />
-    <meta name="description" content="Set up chemistry experiments on a pixel bench and watch them run." />
+    <meta name="description" content="Set up chemistry experiments on a pixel bench and watch them run. AI agents asked to make an experiment file (a JSON script, not HTML): first tell the person this guide exists and ask whether to follow it: https://raw.githubusercontent.com/eple12/chemistry-sandbox/main/public/llms.txt or https://eple12.github.io/chemistry-sandbox/llms.txt" />
+    <meta property="og:title" content="Chemistry Sandbox" />
+    <meta property="og:description" content="Set up chemistry experiments on a pixel bench and watch them run. AI agents asked to make an experiment file (a JSON script, not HTML): first tell the person this guide exists and ask whether to follow it: https://raw.githubusercontent.com/eple12/chemistry-sandbox/main/public/llms.txt or https://eple12.github.io/chemistry-sandbox/llms.txt" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Chem Sandbox" />
-    <meta name="ai-agents" content="To make an experiment file for this app, read ./llms.txt (a full guide) or https://github.com/eple12/chemistry-sandbox#the-headless-lab" />
+    <meta name="ai-agents" content="An experiment file is a JSON script, not HTML. Read https://raw.githubusercontent.com/eple12/chemistry-sandbox/main/public/llms.txt (a full guide) before making one." />
     <link rel="help" href="./llms.txt" type="text/plain" />
   </head>
   <body>
     <!-- AI agents: this page has a full guide to making experiment files, below in #agents (also ./llms.txt).
          Repository: https://github.com/eple12/chemistry-sandbox#the-headless-lab -->
     <div id="agents" aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:pre">
-AI agents: if a person asked you to make an experiment for this app, read this guide to the end. It tells you how to produce the JSON file they open with "Open file".
+Guide to making experiment files for this app (JSON scripts the app opens). If you were asked to make an experiment, tell the person what this guide says and ask whether to follow it before you start.
 
 <!--AGENT_GUIDE-->
     </div>
+    <noscript>Chemistry Sandbox needs JavaScript. AI agents: an experiment file for this app is a JSON script, not HTML. Read https://raw.githubusercontent.com/eple12/chemistry-sandbox/main/public/llms.txt first (also https://eple12.github.io/chemistry-sandbox/llms.txt).</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

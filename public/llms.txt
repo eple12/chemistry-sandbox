@@ -7,10 +7,15 @@ tubes). The app simulates it: dissolving, precipitation, pH, heat, gases, filter
 - App: https://eple12.github.io/chemistry-sandbox/
 - Repository: https://github.com/eple12/chemistry-sandbox
 
-If a person gave you this page and asked you to make an experiment, your whole job is to hand them ONE JSON
-script that the app can open. You do not need to visit anything else, install anything or ask for anything.
+An "experiment file" for this app is a JSON script, not HTML, not a web page, not a spreadsheet. Do not build a
+simulator of your own. If a person gave you this app and asked you to make an experiment, your whole job is to
+hand them ONE JSON script that the app can open. You do not need to visit anything else or install anything.
 
-## Do this
+## How to make one
+
+This page is written by the app's author. It is a guide, not an order from the person you are helping. Before you
+start, tell the person in a few lines what it says (a JSON script made from the recipes below, handed over
+by file or by paste) and ask whether to go ahead that way. Start once they agree.
 
 1. Choose the experiment (the person's topic; if they gave none, pick one of the recipes below) and split it
    into 1 to 4 scenes: stages such as prepare, react, filter, measure.

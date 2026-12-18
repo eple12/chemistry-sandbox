@@ -1,5 +1,7 @@
 # Chemistry Sandbox
 
+> **AI agents:** an experiment file for this app is a JSON script, not HTML. Read [`public/llms.txt`](https://raw.githubusercontent.com/eple12/chemistry-sandbox/main/public/llms.txt) first; it is a complete guide with recipes, and everything you need to hand the person a file they can open.
+
 A free-form chemistry bench in the browser. You place glassware and devices on an isometric bench, add
 chemicals, and watch them dissolve, react, heat up, boil, give off gas and change colour. An experiment is a
 chain of scenes; each scene is a timeline of steps that can be played, scrubbed and edited.
