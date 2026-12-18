@@ -1,4 +1,4 @@
-# Chemistry Sandbox: guide for AI agents
+# Chemistry Sandbox: make an experiment file (guide for AI agents)
 
 Chemistry Sandbox is a chemistry experiment sandbox on an isometric pixel bench. An experiment is a chain of
 scenes, and each scene is a timeline of steps (place apparatus, add reagents, heat, stir, transfer, connect gas
@@ -6,49 +6,35 @@ tubes). The app simulates it: dissolving, precipitation, pH, heat, gases, filter
 
 - App: https://eple12.github.io/chemistry-sandbox/
 - Repository: https://github.com/eple12/chemistry-sandbox
-- Full reference: https://github.com/eple12/chemistry-sandbox#the-headless-lab
 
-If a person gave you this page or the repository and asked for an experiment, this guide is everything you need.
-Your job is to produce one JSON file. The person opens it in the app, on the main menu with "Open file", and
-the experiment appears on the bench, ready to play.
+If a person gave you this page and asked you to make an experiment, your whole job is to hand them ONE JSON
+script that the app can open. You do not need to visit anything else, install anything or ask for anything.
 
-## Two ways to make the file
+## Do this
 
-The app's "Open file" accepts two kinds of JSON file:
+1. Choose the experiment (the person's topic; if they gave none, pick one of the recipes below) and split it
+   into 1 to 4 scenes: stages such as prepare, react, filter, measure.
+2. Start from the recipe below that is closest, and change it. A recipe already runs; a script written from
+   scratch often has a wrong id. Take every `kind`, `variant` and `reagent` from the lists under "What exists"
+   (copy it exactly, including capitals and punctuation).
+3. Put a short `note` on every scene: what is being done and what to watch.
+4. Check it against "Rules that save a failed run" below. If you can run shell commands, run it for real
+   (see "If you can run code"), and fix every warning and failed step it reports.
+5. Hand it over, in the way that fits what you can do:
+   - You can create a file or an attachment: save it as `<title>.json` and tell the person to open the app's
+     main menu and press "Open file".
+   - You can only write text: reply with exactly one code block (```json) holding the whole script, nothing
+     else inside it, and tell the person: "Copy the code, go to the app's main menu and press Ctrl+V (Cmd+V on
+     a Mac). Or save it as a .json file and press Open file."
+   - Say in one or two sentences what the experiment shows and which scene to watch. If you could not run it
+     and so did not see the results, say that; do not state readings or colours you did not see.
 
-1. A script: the format below, written by hand. Short and readable. Use this if you cannot run code.
-2. An experiment file: what the lab saves. Never write one by hand (it has ids and a recorded list of
-   operations); let the lab produce it from a script.
+Do not write an experiment file by hand (the one with `"version": 2` and recorded `ops`); write the script
+below, and the app converts it. No comments in the JSON, no trailing commas, no `...`. A mistake does not
+break the app: it shows where the script went wrong, for example `scenes[1].steps[2] (add): ...`. If the person
+tells you that message, fix that step and hand over the whole script again.
 
-Which one you give depends on what you can do:
-
-A. You can run shell commands (Node 20 or newer):
-
-```
-git clone https://github.com/eple12/chemistry-sandbox
-cd chemistry-sandbox
-npm install
-npm run lab -- catalog apparatus
-npm run lab -- catalog reagents
-npm run lab -- run script.json --out my.experiment.json --brief
-```
-
-   `run` builds the script, simulates it and prints JSON: `warnings`, `failed` (steps that did not apply),
-   the snapshots and series you asked for in `report`. Fix every warning and every failed step, then give the
-   person `my.experiment.json`. Every command prints JSON; an error prints `error`, `where` and a `hint`
-   that names what would work instead, so read the hint before retrying. Other commands:
-   `inspect <file> --t 30`, `series <file> --obj "Beaker 1" --q pH --every 5`, `steps <file>`.
-   Under 20 lines of Node can also drive the lab directly (`import { Lab } from './dist-lab/lab.mjs'`);
-   see the README.
-
-B. You cannot run anything: write the script (below) and give it to the person as a `.json` file or a code
-   block to save as `something.json`. They open it with "Open file". If a step is wrong, the app says where,
-   for example `scenes[1].steps[2] (add): ...`; send that message back to yourself and fix the step. You cannot
-   check the numbers yourself, so keep to ids from the lists below and stay inside the limits.
-
-Say which way you took when you hand it over, and say what to look at (the scene notes help).
-
-## A script, in full
+## The script format
 
 ```json
 {
@@ -73,7 +59,7 @@ Say which way you took when you hand it over, and say what to look at (the scene
   place apparatus once and refer to it in later scenes by the same `as` name. Use scenes for stages (prepare,
   react, filter, measure), not for every step.
 - `substances` and `reactions` are optional: your own compounds and your own reactions (below).
-- `report` only matters when you run the lab (route A); the app ignores it. Without `report.at` you get a
+- `report` only matters when you run the lab (see "If you can run code"); the app ignores it, so leave it out if you cannot run the lab. Without `report.at` you get a
   snapshot of the end of every scene.
 
 ### Steps
@@ -124,19 +110,18 @@ happens at the time of the step before it (0 for the first). The simulation step
 - Gas: gas given off in an open vessel escapes into the room unless a `tube` leads it to a vessel (it bubbles
   through), a `syringe` (collects up to 100 mL) or a `condenser`. Stoppers are in the lab API, not in scripts.
 - Colours, precipitates, pH, temperature, mass and readings come from the simulation; you do not write them.
-  Do not state results you have not seen. With route A, read them from `run`, `inspect` and `series`. With
-  route B, describe the setup and what the person should look for, not numbers you cannot verify.
+  Do not state results you have not seen. If you ran the lab, read them from `run`, `inspect` and `series`. If not, describe the setup and what the person should look for, not numbers you cannot verify.
 - Put a `note` on each scene saying what to do or look at. Keep it plain and short.
 - The person plays the timeline, so choose times that make the scene readable: a few seconds between
   additions, a minute or two of waiting for something slow.
 
-### A complete script
+## Recipes
 
-```json
-{{example}}
-```
+Each one runs as written. Change the amounts, reagents and apparatus to fit the request.
 
-### Your own substances and reactions
+{{recipes}}
+
+## Your own substances and reactions
 
 Both are optional and cover things the catalog lacks.
 
@@ -176,7 +161,7 @@ Limits: scenes run 1 to 3600 s; the simulation steps every 0.25 s; a heater has 
 
 ## Common mistakes
 
-- Guessing a reagent id or a size. Copy ids from the lists above, or run `catalog` on route A.
+- Guessing a reagent id or a size. Copy ids from the lists above, or run `catalog` if you can run code.
 - Placing a container without a stand and then adding a probe `on` something else.
 - Adding more liquid than the container holds; transferring from an empty vessel; adding a solid in mL.
 - Assuming time passes by itself between steps: nothing moves the clock except `t` and `wait`.
@@ -184,11 +169,24 @@ Limits: scenes run 1 to 3600 s; the simulation steps every 0.25 s; a heater has 
 - Using the same `as` name twice.
 - Writing an experiment file by hand. Write a script instead.
 
-## When you hand it over
+## If you can run code
 
-Give the person the file, tell them to open the main menu, press "Open file" and pick it, and tell them
-what the experiment shows and which scene to watch. If you ran the lab, say what you saw in the results.
-If you could not run it, say so.
+With shell commands and Node 20 or newer you can run the script for real and see the results:
+
+```
+git clone https://github.com/eple12/chemistry-sandbox
+cd chemistry-sandbox
+npm install
+npm run lab -- run script.json --out my.experiment.json --brief
+```
+
+`run` simulates the script and prints JSON: `warnings`, `failed` (steps that did not apply) and the snapshots and
+series you asked for in `report`. Fix every warning and failed step, and read the results before you describe
+them. An error prints `error`, `where` and a `hint` naming what would work instead. Hand over `script.json` or
+`my.experiment.json`; both open. Other commands: `catalog apparatus`, `catalog reagents`,
+`inspect <file> --t 30`, `series <file> --obj "Beaker 1" --q pH --every 5`, `steps <file>`. Use
+`series` to find when something happens (an endpoint, a boiling point). There is also a JavaScript API
+(`import { Lab } from './dist-lab/lab.mjs'`); the README section "The headless lab" has all of it.
 
 More: https://github.com/eple12/chemistry-sandbox#the-headless-lab (API, instruments, every command). The
 examples folder in the repository has scripts that are run in the tests, so they stay correct.

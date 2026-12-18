@@ -6,7 +6,7 @@ import { exampleCopy, store, useStore } from '../model/store';
 import { benchPicture, placedIn } from '../model/thumb';
 import { tutorialExperiment } from '../model/tutorial';
 import { newExperiment, timeline } from '../sim/timeline';
-import { exportExperiment, readExperimentFile } from './files';
+import { exportExperiment, readExperimentFile, readExperimentText } from './files';
 import { Icon, IconButton, FullscreenButton } from './parts';
 import { coarse } from './layout';
 import type { IconName } from '../art/icons';
@@ -470,6 +470,25 @@ export function Menu() {
   });
   const shown = items.filter((e) => place === 'all' || e.folder === place).sort((a, b) => b.updated - a.updated);
   const here = folder ? folder.id : null;
+  // Pasting JSON on the menu opens it like a file (for an agent that can give text but not a file)
+  useEffect(() => {
+    const onPaste = async (ev: ClipboardEvent) => {
+      const el = ev.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      const text = ev.clipboardData?.getData('text') ?? '';
+      if (!/^\s*\{/.test(text)) return;
+      ev.preventDefault();
+      const exp = await readExperimentText(text);
+      if (typeof exp === 'string') return store.say(exp);
+      try {
+        store.open(exp, library.create(exp, here));
+      } catch {
+        store.say(tr('Could not save: storage full'));
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [here, tr]);
 
   return (
     <div className="home">

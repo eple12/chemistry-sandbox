@@ -1,17 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import served from '../../public/llms.txt?raw';
-import { agentGuide, GUIDE_EXAMPLE } from './guide';
+import { agentGuide, GUIDE_RECIPES } from './guide';
 import { catalog } from './lab';
 import { runScript } from './script';
 
 describe('agent guide', () => {
-  it('has its example run clean', () => {
-    const r = runScript(JSON.parse(JSON.stringify(GUIDE_EXAMPLE)));
-    expect(r.failed).toEqual([]);
-    expect(r.warnings).toEqual([]);
-    // the precipitate stays on the paper
-    const last = r.reports.at(-1)!.objects;
-    expect(last.some((o) => (o.contents?.undissolved ?? []).some((u) => u.phase === 'Cu(OH)2'))).toBe(true);
+  it.each(GUIDE_RECIPES.map((r) => [r.title, r] as const))('recipe runs clean: %s', (_t, r) => {
+    const res = runScript(JSON.parse(JSON.stringify(r.script)));
+    expect(res.failed).toEqual([]);
+    expect(res.warnings).toEqual([]);
+  });
+
+  it('recipes do what they say', () => {
+    const by = (t: string) => runScript(JSON.parse(JSON.stringify(GUIDE_RECIPES.find((r) => r.script.title === t)!.script)));
+    const last = (t: string, i = 0) => by(t).series[i].points.at(-1)!.value!;
+    expect(by('Copper hydroxide').reports.at(-1)!.objects.some((o) => (o.contents?.undissolved ?? []).some((u) => u.phase === 'Cu(OH)2'))).toBe(true);
+    expect(last('Acid base titration')).toBeGreaterThan(11);
+    expect(last('Hydrogen from zinc and acid')).toBeGreaterThan(10);
+    expect(last('Heating water to boiling')).toBeGreaterThan(99);
+    expect(last('Distilling ethanol and water')).toBeGreaterThan(30);
+    expect(last('Weighing salt')).toBeGreaterThan(50);
+    expect(last('Glucose fermentation')).toBeGreaterThan(0);
+  });
+
+  it('shows each recipe as text that parses back to the script', () => {
+    const g = agentGuide();
+    for (const r of GUIDE_RECIPES) {
+      const at = g.indexOf(`### ${r.title}`);
+      expect(at).toBeGreaterThan(0);
+      const from = g.indexOf('```json\n', at) + 8;
+      const body = g.slice(from, g.indexOf('\n```', from));
+      expect(JSON.parse(body)).toEqual(r.script);
+    }
   });
 
   it('lists everything in the catalog and leaves nothing unfilled', () => {

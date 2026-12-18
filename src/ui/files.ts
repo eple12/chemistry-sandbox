@@ -18,12 +18,12 @@ const isScript = (v: unknown): boolean => {
   return Array.isArray(scenes) && scenes.length > 0 && scenes.every((s) => !!s && typeof s === 'object' && !('ops' in s));
 };
 
-/** The experiment in a picked file, an experiment file or a script; otherwise the message to show. */
-export async function readExperimentFile(f: File): Promise<Experiment | string> {
+/** The experiment in JSON text, an experiment file or a script; otherwise the message to show. */
+export async function readExperimentText(text: string): Promise<Experiment | string> {
   const no = t('Not an experiment file');
   let json: unknown;
   try {
-    json = JSON.parse(await f.text());
+    json = JSON.parse(text);
   } catch {
     return no;
   }
@@ -37,4 +37,9 @@ export async function readExperimentFile(f: File): Promise<Experiment | string> 
   } catch (e) {
     return e instanceof Error && e.message ? e.message.slice(0, 160) : no;
   }
+}
+
+/** The experiment in a picked file. */
+export async function readExperimentFile(f: File): Promise<Experiment | string> {
+  return readExperimentText(await f.text());
 }

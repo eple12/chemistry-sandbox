@@ -328,7 +328,8 @@ so they stay correct.
 
 **Open file reads scripts too.** The app's **Open file** takes a script as well as an experiment file, so an
 agent that cannot run code can write a script by hand and the person opens it directly. A mistake in the
-script shows in the status bar with its place, for example `scenes[0].steps[3] (add): ...`.
+script shows in the status bar with its place, for example `scenes[0].steps[3] (add): ...`. Pasting the JSON
+(Ctrl+V on the main menu) does the same, for an agent that can give text but not a file.
 
 **The agent guide.** [`src/api/guide.md`](src/api/guide.md) is the text agents read: the script format, the
 rules that trip them up, and the lists of apparatus, reagents and species filled in from the catalog. It is
